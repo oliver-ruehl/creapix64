@@ -1,0 +1,86 @@
+# Creapix64 — C64 Pixel Studio
+
+[![Live Demo](https://img.shields.io/badge/live-tools.packologe.de%2Fcreapix64-e7a801?style=flat-square)](https://tools.packologe.de/creapix64/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3f6b3a?style=flat-square)](LICENSE)
+
+**16 colours, 16 dither patterns, 16 pages — C64 pixel art right in your browser.**
+
+Creapix64 is a browser-based Commodore 64 pixel-art editor, ported from the native
+Linux reconstruction of MegaPaint V1.1 (Megastyle64 / MonstersGoBoom, 2025). It
+faithfully models the VIC-II's 320×200 multicolour bitmap constraints and produces
+byte-compatible Koala Painter `.kla` files.
+
+No build step, no dependencies, no CDN — just plain HTML/CSS/JS plus a small PHP
+storage endpoint for server-side saves.
+
+## Live
+
+**https://tools.packologe.de/creapix64/**
+
+## Features
+
+- **5 authentic C64 palettes** — Default, Pepto, Colodore, Jampal, Ptoing
+- **16 dither patterns** — 8×8 bitmaps recovered from the original app
+- **16 pages** for animation frames or brush sheets
+- **Tools:** Pixel, Line, Rect, Circle, Fill, Grab Brush
+- **Channel modifiers:** Shift = dither channel only, Alt = colour channels only
+- **Brush builder:** grab any region, store in 8 slots, paint with it
+- **C64 colour-clash** overlay (more than 4 colours per 8×8 cell) + repair
+- **Real-time grids:** 8×8 cell grid and pixel grid
+- **Undo / Redo** (32 steps)
+- **Import / Export:** Koala `.kla` (10003 bytes), 320×200 PNG, drag-and-drop
+- **Server-side saves** via `api.php` with `flock` + atomic rename
+
+## Controls
+
+| Input | Function |
+|---|---|
+| LMB / RMB | Paint foreground / background colour |
+| Middle mouse / Space + drag | Pan canvas |
+| Mouse wheel | Zoom |
+| Shift + paint | Update dither channel only |
+| Alt + paint | Update colour channels only |
+| `P` / `L` / `R` / `E` / `F` / `G` | Pixel / Line / Rect / Circle / Fill / Grab |
+| `C` | Round / square brush |
+| `T` / `G` | Cell grid / Grab tool |
+| `V` | Toggle C64 colour-clash overlay |
+| `O` | Toggle dither transparency |
+| `[` / `]` | Brush size (1–128) |
+| `,` / `.` | Line step (1–32) |
+| PgUp / PgDn | Switch page (1–16) |
+| `0`–`9` | Pick colour |
+| F1–F5 | Choose C64 palette |
+| Alt+1..8 / Shift+1..8 | Store / select brush slot |
+| Backspace | Repair C64 colour clashes |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+S` | Server save (`.kla` + `.png`) |
+| `Ctrl+A` | Download `.kla` + `.png` |
+| `Ctrl+Shift+P` / `Ctrl+Shift+K` | Download PNG / `.kla` |
+| `Ctrl+O` | Open `.kla` or PNG |
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| `index.html`, `css/style.css` | UI |
+| `js/app.js` | Input, rendering, shortcuts, server persistence |
+| `js/engine.js` | 320×200×16-page C64 model, tools, undo/redo, `.kla` + PNG codec |
+| `js/palettes.js` | 5 palettes + 16 dither patterns |
+| `patterns/` | Original 8×8 pattern PNGs |
+| `api.php` + `data/` | PHP server storage (`data/` protected by `.htaccess`) |
+
+## Server API
+
+- `GET api.php?list` — list saved files
+- `GET api.php?get=c64.kla` — fetch base64-encoded file
+- `POST api.php` with `{"name":"c64.kla","data":"<base64>"}` — save file
+
+Allowed names: `c64.kla`, `c64.png`, `backup.kla`, `backup.png`, `autosave.kla`,
+`settings.json`, `brushes.bin` (max 2 MiB).
+
+## Origin
+
+Reconstructed from `go.exe` (MegaPaint V1.1, Megastyle64 / MonstersGoBoom, 2025)
+using Ghidra decompilation and PE static analysis. The web port shares the exact
+same engine model and `.kla` codec as the native Linux port, verified byte-for-byte
+on round-trip.

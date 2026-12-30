@@ -1,0 +1,459 @@
+/* Creapix64 Web — input, UI, server persistence */
+(function () {
+'use strict';
+const E = window.MPEngine;
+const eng = new E.Engine();
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+const ctx = canvas.getContext('2d');
+const imageData = ctx.createImageData(E.W, E.H);
+const gridCanvas = document.createElement('canvas');
+gridCanvas.width = E.W * 4; gridCanvas.height = E.H * 4;
+const gctx = gridCanvas.getContext('2d');
+
+let zoom = 3, camX = 0, camY = 0;
+let drawing = false, rightBtn = false, panning = false;
+let dragX0 = 0, dragY0 = 0, dragX1 = 0, dragY1 = 0, dragActive = false;
+let spaceDown = false, shiftDown = false, altDown = false, ctrlDown = false;
+
+
+function setStatus(s) { $('status').textContent = s; }
+function toast(s) { setStatus(s); }
+function palRGB(c) {
+  const v = (window.MP_PALETTES[eng.palette] || window.MP_PALETTES[0]).rgb[c];
+  return `rgb(${v[0]},${v[1]},${v[2]})`;
+}
+function base64Encode(buf) {
+  let s = '';
+  for (let i = 0; i < buf.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  }
+  return btoa(s);
+}
+function base64Decode(s) {
+  const raw = atob(s);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---- Rendering ---- */
+function render() {
+  const rgba = E.renderRGBA(eng.current, eng.palette, eng.colorClashView, eng.ditherTransparency);
+  imageData.data.set(rgba);
+  ctx.putImageData(imageData, 0, 0);
+  canvas.style.width = (E.W * zoom) + 'px';
+  canvas.style.height = (E.H * zoom) + 'px';
+  canvas.style.left = camX + 'px';
+  canvas.style.top = camY + 'px';
+  $('pageLabel').textContent = `Page ${eng.page + 1} / ${E.PAGES}`;
+  $('zoomLabel').textContent = `Zoom ${zoom.toFixed(1)}×`;
+  $('undoInfo').textContent = `Undo: ${eng.undoStack.length}  Redo: ${eng.redoStack.length}`;
+  drawGridOverlay();
+}
+
+function drawGridOverlay() {
+  let overlay = document.getElementById('gridOverlay');
+  if (!overlay) {
+    overlay = document.createElement('canvas');
+    overlay.id = 'gridOverlay';
+    overlay.style.cssText = 'position:absolute;pointer-events:none;image-rendering:pixelated';
+    $('viewport').appendChild(overlay);
+  }
+  const w = gridCanvas.width, h = gridCanvas.height;
+  gctx.clearRect(0, 0, w, h);
+  if (eng.cellGrid && zoom >= 2.0) {
+    gctx.strokeStyle = 'rgba(90,90,90,.6)'; gctx.lineWidth = 1;
+    for (let x = 0; x <= E.GW; x++) { gctx.beginPath(); gctx.moveTo(x * 32, 0); gctx.lineTo(x * 32, h); gctx.stroke(); }
+    for (let y = 0; y <= E.GH; y++) { gctx.beginPath(); gctx.moveTo(0, y * 32); gctx.lineTo(w, y * 32); gctx.stroke(); }
+  }
+  if (eng.pixelGrid && zoom >= 4.0) {
+    gctx.strokeStyle = 'rgba(60,60,60,.25)'; gctx.lineWidth = 1;
+    for (let x = 0; x <= E.W; x++) { gctx.beginPath(); gctx.moveTo(x * 4, 0); gctx.lineTo(x * 4, h); gctx.stroke(); }
+    for (let y = 0; y <= E.H; y++) { gctx.beginPath(); gctx.moveTo(0, y * 4); gctx.lineTo(w, y * 4); gctx.stroke(); }
+  }
+  overlay.style.width = (E.W * zoom) + 'px';
+  overlay.style.height = (E.H * zoom) + 'px';
+  overlay.style.left = camX + 'px';
+  overlay.style.top = camY + 'px';
+  const oc = overlay.getContext('2d');
+  oc.clearRect(0, 0, w, h);
+  oc.drawImage(gridCanvas, 0, 0);
+}
+
+function fitCanvas() {
+  const vp = $('viewport');
+  zoom = Math.min((vp.clientWidth - 24) / E.W, (vp.clientHeight - 24) / E.H);
+  zoom = Math.max(0.5, Math.min(12, zoom));
+  camX = Math.round((vp.clientWidth - E.W * zoom) / 2);
+  camY = Math.round((vp.clientHeight - E.H * zoom) / 2);
+  render();
+}
+function screenToCanvas(sx, sy) {
+  const x = Math.floor((sx - camX) / zoom), y = Math.floor((sy - camY) / zoom);
+  return { x, y, inside: x >= 0 && x < E.W && y >= 0 && y < E.H };
+}
+
+/* ---- Drawing ---- */
+function startDraw(ev, right) {
+  const pt = screenToCanvas(ev.clientX - $('viewport').getBoundingClientRect().left,
+                            ev.clientY - $('viewport').getBoundingClientRect().top);
+  if (!pt.inside) return;
+  eng.begin();
+  drawing = true;
+  rightBtn = right;
+  dragX0 = dragX1 = pt.x;
+  dragY0 = dragY1 = pt.y;
+  dragActive = [E.TOOL_LINE, E.TOOL_RECT, E.TOOL_CIRCLE, E.TOOL_GRAB].includes(eng.tool);
+  if (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL) {
+    applyTool(pt.x, pt.y);
+    render();
+  }
+}
+function applyTool(x, y) {
+  if (eng.tool === E.TOOL_PIXEL) eng.line(dragX1, dragY1, x, y, rightBtn);
+  else if (eng.tool === E.TOOL_FILL) eng.floodFill(x, y, rightBtn);
+}
+function endDraw() {
+  if (!drawing) return;
+  drawing = false;
+  if (eng.tool === E.TOOL_LINE) eng.line(dragX0, dragY0, dragX1, dragY1, rightBtn);
+  else if (eng.tool === E.TOOL_RECT) eng.rect(dragX0, dragY0, dragX1, dragY1, rightBtn, shiftDown);
+  else if (eng.tool === E.TOOL_CIRCLE) {
+    const r = Math.round(Math.hypot(dragX1 - dragX0, dragY1 - dragY0));
+    eng.circle(dragX0, dragY0, r, rightBtn, shiftDown);
+  } else if (eng.tool === E.TOOL_GRAB) eng.grabBrush(dragX0, dragY0, dragX1, dragY1);
+  eng.commit();
+  dragActive = false;
+  render();
+  refreshSlots();
+  scheduleAutosave();
+}
+function updateModifiers() {
+  eng.shiftDitherOnly = shiftDown;
+  eng.altColorOnly = altDown;
+}
+let autosaveTimer = null;
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => serverSave('autosave.kla', true), 4000);
+}
+
+/* ---- Server persistence ---- */
+async function apiGet(name) {
+  const r = await fetch('api.php?get=' + encodeURIComponent(name), { cache: 'no-store' });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'load failed');
+  return base64Decode(j.data);
+}
+async function apiPost(name, bytes) {
+  const r = await fetch('api.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, data: base64Encode(bytes) })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'save failed');
+  return j;
+}
+async function serverSave(name, quiet) {
+  try {
+    await apiPost(name, E.saveKla(eng.current));
+    if (!quiet) {
+      // also save the PNG companion (Ctrl+S autosave to c64.png + c64.kla)
+      const rgba = E.renderRGBA(eng.current, eng.palette, false, false);
+      const blob = await E.rgbaToPNGBlob(rgba, E.W, E.H);
+      const pngName = name.replace(/\.kla$/, '.png');
+      await apiPost(pngName, new Uint8Array(await blob.arrayBuffer()));
+      toast('Server saved: ' + name);
+    }
+  } catch (err) { toast('Server save error: ' + err.message); }
+}
+async function serverLoad(name) {
+  try {
+    const bytes = await apiGet(name);
+    eng.loadPage(E.loadKla(bytes));
+    render();
+    toast('Server loaded: ' + name);
+  } catch (err) { toast('Server load error: ' + err.message); }
+}
+async function exportPNG(baseName) {
+  const rgba = E.renderRGBA(eng.current, eng.palette, false, false);
+  const blob = await E.rgbaToPNGBlob(rgba, E.W, E.H);
+  download(blob, baseName + '.png');
+  toast('Saved: ' + baseName + '.png');
+}
+function exportKLA(baseName) {
+  const kla = E.saveKla(eng.current);
+  download(new Blob([kla], { type: 'application/octet-stream' }), baseName + '.kla');
+  toast('Saved: ' + baseName + '.kla');
+}
+async function exportBoth(baseName) {
+  exportKLA(baseName);
+  await exportPNG(baseName);
+  // mirror to server
+  serverSave('c64.kla', true);
+  toast('Saved: ' + baseName + '.kla + .png');
+}
+async function loadFile(file) {
+  try {
+    if (file.name.toLowerCase().endsWith('.kla')) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      eng.loadPage(E.loadKla(bytes));
+      toast('Loaded: ' + file.name);
+    } else {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im); im.onerror = rej;
+        im.src = url;
+      });
+      URL.revokeObjectURL(url);
+      eng.loadPage(E.loadPNGToPage(img, eng.palette));
+      toast('Loaded: ' + file.name);
+    }
+    render();
+  } catch (err) { toast('Load failed: ' + err.message); }
+}
+
+/* ---- UI construction ---- */
+const toolNames = [
+  ['Pixel (P)', E.TOOL_PIXEL], ['Line (L)', E.TOOL_LINE], ['Rect (R)', E.TOOL_RECT],
+  ['Circle (E)', E.TOOL_CIRCLE], ['Fill (F)', E.TOOL_FILL], ['Grab (G)', E.TOOL_GRAB]
+];
+function buildUI() {
+  const pal = $('palette');
+  for (let i = 0; i < 16; i++) {
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.title = 'Colour ' + i + ' (LMB; Ctrl+click = BK)';
+    d.addEventListener('click', ev => {
+      if (ev.ctrlKey || ev.metaKey) eng.bk = i; else eng.fg = i;
+      refreshColors();
+    });
+    pal.appendChild(d);
+  }
+  const sel = $('paletteSel');
+  window.MP_PALETTES.forEach((p, i) => {
+    const o = document.createElement('option'); o.value = i; o.textContent = p.name; sel.appendChild(o);
+  });
+  sel.addEventListener('change', () => { eng.palette = +sel.value; refreshColors(); render(); });
+
+  const tools = $('tools');
+  toolNames.forEach(([label, id]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => { eng.tool = id; refreshTools(); });
+    tools.appendChild(b);
+  });
+
+  const pats = $('patterns');
+  window.MP_PATTERNS.forEach((rows, i) => {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+    const cx = c.getContext('2d');
+    const im = cx.createImageData(8, 8);
+    const palRGBA = (window.MP_PALETTES[0]).rgb[1];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const on = (rows[y] >> (7 - x)) & 1;
+      const o = (y * 8 + x) * 4;
+      im.data[o] = on ? palRGBA[0] : 0;
+      im.data[o + 1] = on ? palRGBA[1] : 0;
+      im.data[o + 2] = on ? palRGBA[2] : 0;
+      im.data[o + 3] = 255;
+    }
+    cx.putImageData(im, 0, 0);
+    const b = document.createElement('button');
+    b.title = 'Pattern ' + i;
+    b.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+    b.addEventListener('click', () => { eng.activePattern = i; refreshPatterns(); });
+    pats.appendChild(b);
+  });
+
+  const slots = $('slots');
+  for (let i = 0; i < E.BRUSH_SLOTS; i++) {
+    const b = document.createElement('button');
+    b.textContent = 'Brush ' + (i + 1);
+    b.addEventListener('click', ev => {
+      if (ev.altKey) eng.storeBrushSlot(i); else eng.activeBrushSlot = eng.activeBrushSlot === i ? -1 : i;
+      refreshSlots();
+    });
+    slots.appendChild(b);
+  }
+
+  $('chkRound').onchange = e => eng.roundBrush = e.target.checked;
+  $('chkClash').onchange = e => { eng.colorClashView = e.target.checked; render(); };
+  $('chkCell').onchange = e => { eng.cellGrid = e.target.checked; render(); };
+  $('chkPixel').onchange = e => { eng.pixelGrid = e.target.checked; render(); };
+  $('chkDitherTr').onchange = e => { eng.ditherTransparency = e.target.checked; render(); };
+  $('brushSize').oninput = e => { eng.brushSize = +e.target.value; $('brushOut').textContent = eng.brushSize; };
+  $('lineStep').oninput = e => { eng.lineStep = +e.target.value; $('stepOut').textContent = eng.lineStep; };
+
+  $('btnLoad').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; };
+  $('btnSave').onclick = () => exportBoth('c64');
+  $('btnSavePNG').onclick = () => exportPNG('c64');
+  $('btnSaveKLA').onclick = () => exportKLA('c64');
+  $('btnServerSave').onclick = () => serverSave('c64.kla', false);
+  $('btnServerLoad').onclick = () => serverLoad('c64.kla');
+  $('btnNew').onclick = () => { if (confirm('Clear all 16 pages?')) { eng.reset(); render(); toast('New canvas'); } };
+  $('btnUndo').onclick = () => { if (eng.undo()) { render(); toast('Undo'); } };
+  $('btnRedo').onclick = () => { if (eng.redo()) { render(); toast('Redo'); } };
+  $('btnFit').onclick = fitCanvas;
+  $('btnRepair').onclick = () => {
+    eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); render();
+    toast('Repaired colour clashes');
+  };
+}
+function refreshColors() {
+  const sw = $('palette').children;
+  for (let i = 0; i < 16; i++) {
+    sw[i].style.background = palRGB(i);
+    sw[i].className = 'swatch' + (i === eng.fg ? ' fg' : '') + (i === eng.bk ? ' bk' : '');
+  }
+  $('fgSwatch').style.background = palRGB(eng.fg);
+  $('bkSwatch').style.background = palRGB(eng.bk);
+  $('paletteSel').value = eng.palette;
+}
+function refreshTools() {
+  Array.from($('tools').children).forEach((b, i) => b.classList.toggle('on', eng.tool === toolNames[i][1]));
+  $('chkRound').checked = eng.roundBrush;
+  $('chkClash').checked = eng.colorClashView;
+  $('chkCell').checked = eng.cellGrid;
+  $('chkPixel').checked = eng.pixelGrid;
+  $('chkDitherTr').checked = eng.ditherTransparency;
+  $('brushSize').value = eng.brushSize; $('brushOut').textContent = eng.brushSize;
+  $('lineStep').value = eng.lineStep; $('stepOut').textContent = eng.lineStep;
+}
+function refreshPatterns() {
+  Array.from($('patterns').children).forEach((b, i) => b.classList.toggle('on', eng.activePattern === i));
+}
+function refreshSlots() {
+  Array.from($('slots').children).forEach((b, i) => {
+    b.classList.toggle('on', eng.activeBrushSlot === i);
+    b.textContent = 'Brush' + (i + 1) + (eng.brushes[i] ? ' ●' : '');
+  });
+}
+
+/* ---- Input events ---- */
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  updateModifiers();
+  if (e.button === 1 || spaceDown) {
+    panning = true;
+    $('stage').classList.add('panning');
+    return;
+  }
+  if (e.button === 0 || e.button === 2) startDraw(e, e.button === 2);
+});
+canvas.addEventListener('pointermove', e => {
+  if (panning) {
+    camX += e.movementX; camY += e.movementY;
+    render();
+    return;
+  }
+  if (!drawing) return;
+  const pt = screenToCanvas(e.clientX - $('viewport').getBoundingClientRect().left,
+                            e.clientY - $('viewport').getBoundingClientRect().top);
+  if (pt.inside) {
+    dragX1 = pt.x; dragY1 = pt.y;
+    if (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL) {
+      applyTool(pt.x, pt.y);
+      render();
+    }
+  }
+});
+function stopPointer() {
+  panning = false;
+  $('stage').classList.remove('panning');
+  endDraw();
+}
+canvas.addEventListener('pointerup', stopPointer);
+canvas.addEventListener('pointercancel', stopPointer);
+
+$('viewport').addEventListener('wheel', e => {
+  e.preventDefault();
+  const nz = Math.max(0.5, Math.min(12, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  const r = $('viewport').getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  camX = mx - (mx - camX) * (nz / zoom);
+  camY = my - (my - camY) * (nz / zoom);
+  zoom = nz;
+  render();
+}, { passive: false });
+
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+window.addEventListener('resize', () => { /* keep view */ });
+
+window.addEventListener('keydown', e => {
+  shiftDown = e.shiftKey; altDown = e.altKey; ctrlDown = e.ctrlKey || e.metaKey;
+  updateModifiers();
+  const k = e.key;
+  if (ctrlDown) {
+    const low = k.toLowerCase();
+    if (low === 'z') { e.preventDefault(); if (shiftDown) eng.redo(); else eng.undo(); render(); return; }
+    if (low === 'y') { e.preventDefault(); eng.redo(); render(); return; }
+    if (low === 's') { e.preventDefault(); serverSave('c64.kla', false); return; }
+    if (low === 'o') { e.preventDefault(); $('fileInput').click(); return; }
+    if (low === 'a') { e.preventDefault(); exportBoth('c64'); return; }
+    if (e.shiftKey && low === 'p') { e.preventDefault(); exportPNG('c64'); return; }
+    if (e.shiftKey && low === 'k') { e.preventDefault(); exportKLA('c64'); return; }
+  }
+  if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
+  if (/^[1-8]$/.test(k)) {
+    if (altDown) { eng.storeBrushSlot(+k - 1); refreshSlots(); }
+    else if (shiftDown) { eng.activeBrushSlot = +k - 1; refreshSlots(); }
+    return;
+  }
+  if (/^[0-9]$/.test(k)) { eng.fg = +k; refreshColors(); return; }
+  if (/^F[1-5]$/.test(k)) { eng.palette = +k.slice(1) - 1; refreshColors(); render(); e.preventDefault(); return; }
+  switch (k.toLowerCase()) {
+    case 'g': eng.tool = E.TOOL_GRAB; break;
+    case 't': eng.cellGrid = !eng.cellGrid; break;
+    case 'c': eng.roundBrush = !eng.roundBrush; break;
+    case 'v': eng.colorClashView = !eng.colorClashView; break;
+    case 'p': eng.tool = E.TOOL_PIXEL; break;
+    case 'l': eng.tool = E.TOOL_LINE; break;
+    case 'f': eng.tool = E.TOOL_FILL; break;
+    case 'r': eng.tool = E.TOOL_RECT; break;
+    case 'e': eng.tool = E.TOOL_CIRCLE; break;
+    case 'o': eng.ditherTransparency = !eng.ditherTransparency; break;
+    case '[': eng.brushSize = Math.max(1, eng.brushSize - 1); break;
+    case ']': eng.brushSize = Math.min(128, eng.brushSize + 1); break;
+    case ',': eng.lineStep = Math.max(1, eng.lineStep - 1); break;
+    case '.': eng.lineStep = Math.min(32, eng.lineStep + 1); break;
+    case 'backspace': eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); break;
+    case 'pageup': eng.page = Math.min(E.PAGES - 1, eng.page + 1); break;
+    case 'pagedown': eng.page = Math.max(0, eng.page - 1); break;
+    default: return;
+  }
+  e.preventDefault();
+  refreshTools();
+  render();
+});
+window.addEventListener('keyup', e => {
+  shiftDown = e.shiftKey; altDown = e.altKey; ctrlDown = e.ctrlKey || e.metaKey;
+  if (e.key === ' ') spaceDown = false;
+  updateModifiers();
+});
+window.addEventListener('blur', () => { shiftDown = altDown = ctrlDown = spaceDown = false; updateModifiers(); });
+
+/* ---- Init ---- */
+buildUI();
+refreshColors(); refreshTools(); refreshPatterns(); refreshSlots();
+fitCanvas();
+setStatus('Ready — drop a .kla / .png or press Server Load');
+})();
