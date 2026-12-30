@@ -33,7 +33,7 @@ storage endpoint for server-side saves.
   and **onion skin** (`K` / Onion button) ghosting the previous page at 50%
 - **C64 pixel aspect toggle** (1.2× wide, non-square VIC-II pixels)
 - **Tools:** Pixel, Line, Rect, Circle, Fill, Grab Brush
-- **Channel modifiers:** Shift = dither channel only, Alt = colour channels only
+- **Channel modifiers:** Shift = snap straight line (H/V/45°), Alt = colour channels only, Ctrl = dither channel only
 - **Brush builder:** grab any region, store in 8 slots, paint with it
 - **C64 colour-clash** overlay (more than 4 colours per 8×8 cell) + repair
 - **Real-time grids:** 8×8 cell grid and pixel grid
@@ -51,7 +51,8 @@ storage endpoint for server-side saves.
 | LMB / RMB | Paint foreground / background colour |
 | Middle mouse / Space + drag | Pan canvas |
 | Mouse wheel | Zoom |
-| Shift + paint | Update dither channel only |
+| Shift + paint | Snap to straight line (horizontal, vertical, 45°) |
+| Ctrl + paint | Update dither channel only |
 | Alt + paint | Update colour channels only |
 | `P` / `L` / `R` / `E` / `F` / `G` | Pixel / Line / Rect / Circle / Fill / Grab |
 | `C` | Round / square brush |

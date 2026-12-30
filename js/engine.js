@@ -237,6 +237,9 @@ class Engine {
     this.beforePage = 0;
   }
   get current() { return this.pages[this.page]; }
+  restoreSnapshot() {
+    if (this.beforeSnapshot) copyPage(this.current, this.beforeSnapshot);
+  }
   begin() {
     this.beforeSnapshot = clonePage(this.current);
     this.beforePage = this.page;

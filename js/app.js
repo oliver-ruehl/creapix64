@@ -21,6 +21,7 @@ function dispH() { return E.H * zoom; }
 let drawing = false, rightBtn = false, panning = false;
 let dragX0 = 0, dragY0 = 0, dragX1 = 0, dragY1 = 0, dragActive = false;
 let spaceDown = false, shiftDown = false, altDown = false, ctrlDown = false;
+let anchorX = 0, anchorY = 0;
 
 
 function setStatus(s) { $('status').textContent = s; }
@@ -248,13 +249,25 @@ function startDraw(ev, right) {
   eng.begin();
   drawing = true;
   rightBtn = right;
-  dragX0 = dragX1 = pt.x;
-  dragY0 = dragY1 = pt.y;
+  dragX0 = dragX1 = anchorX = pt.x;
+  dragY0 = dragY1 = anchorY = pt.y;
   dragActive = [E.TOOL_LINE, E.TOOL_RECT, E.TOOL_CIRCLE, E.TOOL_GRAB].includes(eng.tool);
   if (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL) {
     applyTool(pt.x, pt.y);
   }
   render();
+}
+function snapStraight(x0, y0, x, y) {
+  const dx = x - x0, dy = y - y0;
+  const a = Math.atan2(dy, dx);
+  const snap = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
+  const len = Math.hypot(dx, dy);
+  let sx = Math.round(x0 + Math.cos(snap) * len);
+  let sy = Math.round(y0 + Math.sin(snap) * len);
+  if (Math.abs(Math.sin(snap)) < 0.01) sy = y0;
+  else if (Math.abs(Math.cos(snap)) < 0.01) sx = x0;
+  else { const s = Math.round((Math.abs(dx) + Math.abs(dy)) / 2); sx = x0 + Math.sign(dx || 1) * s; sy = y0 + Math.sign(dy || 1) * s; }
+  return [sx, sy];
 }
 function applyTool(x, y) {
   if (eng.tool === E.TOOL_PIXEL) eng.line(dragX1, dragY1, x, y, rightBtn);
@@ -263,7 +276,11 @@ function applyTool(x, y) {
 function endDraw() {
   if (!drawing) return;
   drawing = false;
-  if (eng.tool === E.TOOL_LINE) eng.line(dragX0, dragY0, dragX1, dragY1, rightBtn);
+  if (eng.tool === E.TOOL_LINE) {
+    let ex = dragX1, ey = dragY1;
+    if (shiftDown) [ex, ey] = snapStraight(anchorX, anchorY, ex, ey);
+    eng.line(dragX0, dragY0, ex, ey, rightBtn);
+  }
   else if (eng.tool === E.TOOL_RECT) eng.rect(dragX0, dragY0, dragX1, dragY1, rightBtn, shiftDown);
   else if (eng.tool === E.TOOL_CIRCLE) {
     const r = Math.round(Math.hypot(dragX1 - dragX0, dragY1 - dragY0));
@@ -276,7 +293,7 @@ function endDraw() {
   scheduleAutosave();
 }
 function updateModifiers() {
-  eng.shiftDitherOnly = shiftDown;
+  eng.shiftDitherOnly = ctrlDown;
   eng.altColorOnly = altDown;
 }
 let autosaveTimer = null;
@@ -636,12 +653,22 @@ canvas.addEventListener('pointermove', e => {
   if (!drawing) return;
   const pt = screenToCanvas(e.clientX - $('viewport').getBoundingClientRect().left,
                             e.clientY - $('viewport').getBoundingClientRect().top);
-  const cx = Math.max(0, Math.min(E.W - 1, pt.x));
-  const cy = Math.max(0, Math.min(E.H - 1, pt.y));
+  let cx = Math.max(0, Math.min(E.W - 1, pt.x));
+  let cy = Math.max(0, Math.min(E.H - 1, pt.y));
+  if (shiftDown && eng.tool === E.TOOL_PIXEL && eng.beforeSnapshot) {
+    [cx, cy] = snapStraight(anchorX, anchorY, cx, cy);
+    eng.restoreSnapshot();
+    eng.line(anchorX, anchorY, cx, cy, rightBtn);
+    dragX0 = dragX1 = cx; dragY0 = dragY1 = cy;
+    render();
+    return;
+  }
   if (pt.inside && (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL)) {
+    if (shiftDown && eng.tool === E.TOOL_PIXEL) [cx, cy] = snapStraight(anchorX, anchorY, cx, cy);
     dragX1 = cx; dragY1 = cy;
     applyTool(cx, cy);
   } else if (dragActive) {
+    if (shiftDown && eng.tool === E.TOOL_LINE) [cx, cy] = snapStraight(anchorX, anchorY, cx, cy);
     dragX1 = cx; dragY1 = cy;
   }
   render();
@@ -724,7 +751,9 @@ window.addEventListener('keydown', e => {
   render();
 });
 window.addEventListener('keyup', e => {
+  const wasShift = shiftDown;
   shiftDown = e.shiftKey; altDown = e.altKey; ctrlDown = e.ctrlKey || e.metaKey;
+  if (wasShift && !shiftDown) { anchorX = dragX0; anchorY = dragY0; }
   if (e.key === ' ') spaceDown = false;
   updateModifiers();
 });
