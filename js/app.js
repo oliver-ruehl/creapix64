@@ -10,6 +10,11 @@ const imageData = ctx.createImageData(E.W, E.H);
 const gridCanvas = document.createElement('canvas');
 gridCanvas.width = E.W * 4; gridCanvas.height = E.H * 4;
 const gctx = gridCanvas.getContext('2d');
+const previewCanvas = document.createElement('canvas');
+previewCanvas.width = E.W; previewCanvas.height = E.H;
+const previewCtx = previewCanvas.getContext('2d');
+const previewImage = previewCtx.createImageData(E.W, E.H);
+const scratchPage = E.newPage();
 
 let zoom = 3, camX = 0, camY = 0;
 let drawing = false, rightBtn = false, panning = false;
@@ -85,7 +90,56 @@ function drawGridOverlay() {
   overlay.style.top = camY + 'px';
   const oc = overlay.getContext('2d');
   oc.clearRect(0, 0, w, h);
+  oc.imageSmoothingEnabled = false;
   oc.drawImage(gridCanvas, 0, 0);
+  if (dragActive && drawing) {
+    drawShapePreview(oc, w, h);
+  }
+}
+
+/* Render the pending shape using the engine's real brush/pattern semantics,
+ * composited semi-transparently over the live canvas so the user sees exactly
+ * what will be committed on mouse-up. */
+function drawShapePreview(oc, w, h) {
+  const bg = eng.current;
+  scratchPage.c.set(bg.c); scratchPage.d.set(bg.d); scratchPage.bg = bg.bg;
+  const tempEngine = Object.create(eng);
+  tempEngine.pages = [scratchPage];
+  tempEngine.page = 0;
+
+  if (eng.tool === E.TOOL_LINE) tempEngine.line(dragX0, dragY0, dragX1, dragY1, rightBtn);
+  else if (eng.tool === E.TOOL_RECT) tempEngine.rect(dragX0, dragY0, dragX1, dragY1, rightBtn, shiftDown);
+  else if (eng.tool === E.TOOL_CIRCLE) {
+    const r = Math.round(Math.hypot(dragX1 - dragX0, dragY1 - dragY0));
+    tempEngine.circle(dragX0, dragY0, r, rightBtn, shiftDown);
+  }
+  if (eng.tool === E.TOOL_GRAB) {
+    const ax = Math.min(dragX0, dragX1), bx = Math.max(dragX0, dragX1);
+    const ay = Math.min(dragY0, dragY1), by = Math.max(dragY0, dragY1);
+    oc.strokeStyle = '#e7a801'; oc.lineWidth = 2;
+    oc.strokeRect(ax * 4, ay * 4, (bx - ax + 1) * 4, (by - ay + 1) * 4);
+    return;
+  }
+  const rgba = E.renderRGBA(scratchPage, eng.palette, false, false);
+  const dst = previewImage.data;
+  for (let i = 0; i < E.W * E.H; i++) {
+    const o = i * 4;
+    const changed = scratchPage.c[i] !== bg.c[i] || scratchPage.d[i] !== bg.d[i];
+    dst[o] = rgba[o]; dst[o+1] = rgba[o+1]; dst[o+2] = rgba[o+2];
+    dst[o+3] = changed ? 190 : 0;
+  }
+  previewCtx.putImageData(previewImage, 0, 0);
+  oc.save();
+  oc.globalAlpha = 0.85;
+  oc.drawImage(previewCanvas, 0, 0, w, h);
+  oc.restore();
+  // crisp yellow bounding box for rect / circle / grab
+  if (eng.tool === E.TOOL_RECT || eng.tool === E.TOOL_CIRCLE) {
+    const ax = Math.min(dragX0, dragX1), bx = Math.max(dragX0, dragX1);
+    const ay = Math.min(dragY0, dragY1), by = Math.max(dragY0, dragY1);
+    oc.strokeStyle = '#e7a801'; oc.lineWidth = 1;
+    oc.strokeRect(ax * 4, ay * 4, (bx - ax + 1) * 4, (by - ay + 1) * 4);
+  }
 }
 
 function fitCanvas() {
@@ -114,8 +168,8 @@ function startDraw(ev, right) {
   dragActive = [E.TOOL_LINE, E.TOOL_RECT, E.TOOL_CIRCLE, E.TOOL_GRAB].includes(eng.tool);
   if (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL) {
     applyTool(pt.x, pt.y);
-    render();
   }
+  render();
 }
 function applyTool(x, y) {
   if (eng.tool === E.TOOL_PIXEL) eng.line(dragX1, dragY1, x, y, rightBtn);
@@ -367,8 +421,8 @@ canvas.addEventListener('pointermove', e => {
     dragX1 = pt.x; dragY1 = pt.y;
     if (eng.tool === E.TOOL_PIXEL || eng.tool === E.TOOL_FILL) {
       applyTool(pt.x, pt.y);
-      render();
     }
+    render();
   }
 });
 function stopPointer() {
