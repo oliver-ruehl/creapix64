@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creapix64 — C64 Pixel Studio</title>
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <div id="app">
@@ -69,13 +69,14 @@
       <div id="patterns" class="patterns"></div>
       <p class="hint">Brush slots (Alt+1..8 store / Shift+1..8 select):</p>
       <div id="slots" class="slots"></div>
+      <button id="btnClearBrush" class="clearbrush" type="button" title="Grabbed brush / slots entfernen (X)">Clear Brush (pixels only)</button>
     </details>
 
     <details>
       <summary>Info / Shortcuts</summary>
       <ul class="info">
         <li>LMB fg, RMB bk, Middle/Space pan, wheel zoom</li>
-        <li>P/L/R/E/F/G tools · [ ] brush · , . line step</li>
+        <li>P/L/R/E/F/G tools · [ ] brush · , . line step · X clear brush</li>
         <li>Shift+drag dither only · Alt+drag colour only</li>
         <li>PgUp/PgDn page · F1–F5 palette · 0–9 colour</li>
         <li>K onion skin (previous page at 50%) · Backspace repair clash</li>
@@ -131,8 +132,8 @@
 </div>
 
 <script src="js/palettes.js?v=1"></script>
-<script src="js/engine.js?v=1"></script>
+<script src="js/engine.js?v=2"></script>
 <script src="js/gif.js?v=2"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/app.js?v=23"></script>
 </body>
 </html>

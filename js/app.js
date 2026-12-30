@@ -524,6 +524,7 @@ function buildUI() {
     });
     slots.appendChild(b);
   }
+  $('btnClearBrush').onclick = () => clearBrush();
 
   $('chkRound').onchange = e => eng.roundBrush = e.target.checked;
   $('chkClash').onchange = e => { eng.colorClashView = e.target.checked; render(); };
@@ -600,6 +601,11 @@ function refreshTools() {
 }
 function refreshPatterns() {
   Array.from($('patterns').children).forEach((b, i) => b.classList.toggle('on', eng.activePattern === i));
+}
+function clearBrush() {
+  eng.clearBrush();
+  refreshSlots();
+  setStatus('Brush cleared — plain pixels');
 }
 function refreshSlots() {
   Array.from($('slots').children).forEach((b, i) => {
@@ -695,6 +701,7 @@ window.addEventListener('keydown', e => {
     case 'g': eng.tool = E.TOOL_GRAB; break;
     case 't': eng.cellGrid = !eng.cellGrid; break;
     case 'c': eng.roundBrush = !eng.roundBrush; break;
+    case 'x': clearBrush(); break;
     case 'v': eng.colorClashView = !eng.colorClashView; break;
     case 'p': eng.tool = E.TOOL_PIXEL; break;
     case 'l': eng.tool = E.TOOL_LINE; break;

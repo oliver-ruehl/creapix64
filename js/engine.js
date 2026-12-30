@@ -386,6 +386,12 @@ class Engine {
     const g = this.grabbed;
     this.brushes[slot] = { w: g.w, h: g.h, col: new Uint8Array(g.col), dit: new Uint8Array(g.dit) };
   }
+  clearBrush() {
+    this.grabbed = null;
+    this.hasGrabbed = false;
+    this.activeBrushSlot = -1;
+    this.brushes = Array.from({ length: BRUSH_SLOTS }, () => null);
+  }
   reset() {
     this.pages = Array.from({ length: PAGES }, newPage);
     this.page = 0;

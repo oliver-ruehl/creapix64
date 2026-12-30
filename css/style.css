@@ -53,6 +53,9 @@ summary{cursor:pointer;font-weight:600;text-transform:uppercase;font-size:11px;l
 .patterns button{height:28px;padding:0;position:relative;image-rendering:pixelated;background-size:cover}
 .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .slots button{height:28px;padding:0;font-size:11px}
+.clearbrush{width:100%;margin-top:8px;padding:7px 6px;font-size:11px;
+  border:1px solid var(--line);background:#262b3c;color:var(--dim);cursor:pointer}
+.clearbrush:hover{border-color:var(--accent);color:var(--ink)}
 .info{padding-left:16px;margin:6px 0;color:var(--dim);font-size:12px}
 .info li{margin:3px 0}
 #stage{flex:1;display:flex;flex-direction:column;min-width:0}
