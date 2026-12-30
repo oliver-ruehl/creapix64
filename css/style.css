@@ -36,6 +36,7 @@ summary{cursor:pointer;font-weight:600;text-transform:uppercase;font-size:11px;l
 .palrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .palrow label{color:var(--dim);font-size:12px}
 .palrow select{flex:1}
+#saveList{width:100%;font-size:11px}
 .fgbk{display:flex;gap:8px}
 .fgbk>div{flex:1}
 .fgbk span{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}

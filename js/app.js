@@ -343,6 +343,7 @@ async function createShareLink() {
     });
     const j = await r.json();
     if (!r.ok || !j.id) throw new Error(j.error || 'share failed');
+    rememberSave(j.id);
     const url = new URL(location.href);
     url.search = '?id=' + j.id;
     const link = url.toString();
@@ -422,11 +423,44 @@ async function apiPost(name, bytes) {
   if (!r.ok) throw new Error(j.error || 'save failed');
   return j;
 }
+const SAVES_KEY = 'creapix64_saves';
+function getMySaves() {
+  try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function rememberSave(id) {
+  const list = getMySaves().filter(s => s && s.id !== id);
+  list.unshift({ id, created: new Date().toISOString() });
+  try { localStorage.setItem(SAVES_KEY, JSON.stringify(list.slice(0, 50))); } catch (e) {}
+  refreshSaveList();
+}
+function refreshSaveList() {
+  const sel = $('saveList');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">My Saves…</option>';
+  for (const s of getMySaves())
+    sel.add(new Option(s.id + (s.created ? ' · ' + s.created.slice(0, 16).replace('T', ' ') : ''), s.id));
+}
+async function saveWithId() {
+  try {
+    const b64 = base64Encode(E.saveKla(eng.current));
+    const r = await fetch('api.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ share: b64, palette: eng.palette })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.id) throw new Error(j.error || 'save failed');
+    rememberSave(j.id);
+    const url = new URL(location.href);
+    url.search = '?id=' + j.id;
+    history.replaceState(null, '', url.pathname + url.search);
+    toast('Saved with ID ' + j.id + ' — link: ' + url.toString());
+  } catch (err) { toast('Server save error: ' + err.message); }
+}
 async function serverSave(name, quiet) {
   try {
     await apiPost(name, E.saveKla(eng.current));
     if (!quiet) {
-      // also save the PNG companion (Ctrl+S autosave to c64.png + c64.kla)
       const rgba = E.renderRGBA(eng.current, eng.palette, false, false);
       const blob = await E.rgbaToPNGBlob(rgba, E.W, E.H);
       const pngName = name.replace(/\.kla$/, '.png');
@@ -435,12 +469,16 @@ async function serverSave(name, quiet) {
     }
   } catch (err) { toast('Server save error: ' + err.message); }
 }
-async function serverLoad(name) {
+async function serverLoad() {
+  const id = new URLSearchParams(location.search).get('id');
+  if (id && /^[0-9a-f]{8}$/i.test(id)) { await loadShared(id.toLowerCase()); return; }
+  const latest = getMySaves()[0];
+  if (latest) { await loadShared(latest.id); return; }
   try {
-    const bytes = await apiGet(name);
+    const bytes = await apiGet('c64.kla');
     eng.loadPage(E.loadKla(bytes));
     render();
-    toast('Server loaded: ' + name);
+    toast('Loaded legacy server artwork');
   } catch (err) { toast('Server load error: ' + err.message); }
 }
 async function exportPNG(baseName) {
@@ -568,9 +606,18 @@ function buildUI() {
   $('btnSave').onclick = () => exportBoth('c64');
   $('btnSavePNG').onclick = () => exportPNG('c64');
   $('btnSaveKLA').onclick = () => exportKLA('c64');
-  $('btnServerSave').onclick = () => serverSave('c64.kla', false);
+  $('btnServerSave').onclick = () => saveWithId();
   $('btnShare').onclick = createShareLink;
-  $('btnServerLoad').onclick = () => serverLoad('c64.kla');
+  $('btnServerLoad').onclick = () => serverLoad();
+  $('saveList').onchange = async e => {
+    const id = e.target.value;
+    if (!id) return;
+    await loadShared(id);
+    const url = new URL(location.href);
+    url.search = '?id=' + id;
+    history.replaceState(null, '', url.pathname + url.search);
+    e.target.value = '';
+  };
   $('btnNew').onclick = () => { if (confirm('Clear all 16 pages?')) { eng.reset(); render(); toast('New canvas'); } };
   $('btnUndo').onclick = () => { if (eng.undo()) { render(); toast('Undo'); } };
   $('btnRedo').onclick = () => { if (eng.redo()) { render(); toast('Redo'); } };
@@ -765,7 +812,7 @@ window.addEventListener('blur', () => { shiftDown = altDown = ctrlDown = spaceDo
 
 /* ---- Init ---- */
 buildUI();
-refreshColors(); refreshTools(); refreshPatterns(); refreshSlots();
+refreshColors(); refreshTools(); refreshPatterns(); refreshSlots(); refreshSaveList();
 fitCanvas();
 const params = new URLSearchParams(location.search);
 const shareId = params.get('id');

@@ -39,10 +39,13 @@ storage endpoint for server-side saves.
 - **Real-time grids:** 8×8 cell grid and pixel grid
 - **Undo / Redo** (32 steps)
 - **Import / Export:** Koala `.kla` (10003 bytes), 320×200 PNG, drag-and-drop
-- **Server-side saves** via `api.php` with `flock` + atomic rename
-- **URL sharing** — **Share Link** stores the current page under an 8-hex ID and
-  gives a short `?id=xxxxxxxx` link; opening it loads the drawing and palette
-  (URL identity is never silently reset, no login needed)
+- **Per-artwork server IDs** via `api.php` with `flock` + atomic rename — every
+  **Server Save** (or **Share Link**) creates its own immutable 8-hex ID in
+  `data/shares/<id>.json` and puts `?id=xxxxxxxx` in the URL, so multiple visitors
+  never overwrite each other's artwork (no login needed, URL is never silently reset).
+- **My Saves** dropdown lists the IDs created in this browser (`localStorage`) for
+  one-click reload; **Server Load** restores the URL's ID (or your most recent save,
+  with a fallback to the legacy `c64.kla` slot).
 
 ## Controls
 
