@@ -73,8 +73,9 @@ function encodeGIF(frames, palette, w, h) {
   const parts = [];
   const push = b => parts.push(b instanceof Uint8Array ? b : new Uint8Array(b));
   push(new TextEncoder().encode('GIF89a'));
-  // Logical screen descriptor
-  push([w & 255, w >> 8, h & 255, h >> 8, 0xf0, 0, 0]);
+  // Logical screen descriptor: GCT flag (0x80), 7-bit colour resolution (0x70),
+  // GCT size = 3 -> 2^(3+1) = 16 entries (matches our 16-colour C64 palette).
+  push([w & 255, w >> 8, h & 255, h >> 8, 0xf3, 0, 0]);
   push(palette);
   // Netscape looping extension (infinite loop)
   push([0x21, 0xff, 0x0b]);
