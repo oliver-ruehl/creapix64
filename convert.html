@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creapix64 — Image Converter</title>
+<link rel="stylesheet" href="css/style.css?v=3">
+<style>
+  #wrap{display:flex;height:100vh;width:100vw}
+  #side{width:330px;min-width:330px;height:100%;overflow-y:auto;background:var(--panel);
+    border-right:2px solid var(--line);padding:12px}
+  #side h1{margin:0 0 4px;font-size:20px;letter-spacing:.02em;font-weight:700}
+  #side h1 span{color:var(--accent)}
+  .tagline{margin:0 0 10px;padding-bottom:7px;border-bottom:2px solid var(--accent);
+    font-size:11px;color:var(--dim)}
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #bar{height:40px;min-height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;
+    background:#23232c;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+  #bar a{margin-right:auto;color:var(--accent);text-decoration:none}
+  #bar a:hover{text-decoration:underline}
+  #drop{flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  #preview{image-rendering:pixelated;border:2px solid #555566;box-shadow:0 8px 30px #0008;max-width:96%;max-height:96%}
+  #dropHint{position:absolute;text-align:center;color:var(--dim);font-size:14px;pointer-events:none}
+  #drop.drag #dropHint{color:var(--accent)}
+  .field{margin:8px 0}
+  .field label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:3px}
+  .field label b{color:var(--ink);font-weight:600}
+  .field select,.field input[type=range]{width:100%}
+  .field input[type=range]{accent-color:var(--accent)}
+  .checks{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+  .checks .sw{border:1px solid #000;height:24px;cursor:pointer;position:relative;opacity:1}
+  .checks .sw.off{opacity:.22}
+  .checks .sw.sel{outline:2px solid var(--accent);outline-offset:-2px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .hint{color:var(--dim);font-size:11px;margin:4px 0}
+  button.go{background:var(--accent);color:#1e1e26;font-weight:700;border-color:var(--accent)}
+  button.go:hover{filter:brightness(1.1)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <aside id="side">
+    <h1>Creapix<span>64</span></h1>
+    <p class="tagline">Image Converter · C64 Koala Pipeline</p>
+    <div class="row btn-row"><button id="btnPick">Choose Image</button><button id="btnReset">Reset</button></div>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+
+    <details open>
+      <summary>Source &amp; Crop</summary>
+      <div class="field"><label>Fit mode</label>
+        <select id="fit">
+          <option value="cover">Cover (fill 320×200, crop edges)</option>
+          <option value="contain">Contain (black bars)</option>
+          <option value="stretch">Stretch</option>
+        </select>
+      </div>
+      <div class="field"><label><span>Brightness</span><b id="vBright">0</b></label><input id="bright" type="range" min="-100" max="100" value="0"></div>
+      <div class="field"><label><span>Contrast</span><b id="vContrast">0</b></label><input id="contrast" type="range" min="-100" max="100" value="0"></div>
+      <div class="field"><label><span>Saturation</span><b id="vSat">0</b></label><input id="sat" type="range" min="-100" max="100" value="0"></div>
+      <div class="field"><label><span>Blur</span><b id="vBlur">0</b></label><input id="blur" type="range" min="0" max="8" value="0"></div>
+      <div class="field"><label><span>Threshold</span><b id="vThresh">0</b></label><input id="thresh" type="range" min="0" max="255" value="0"></div>
+      <div class="two">
+        <button id="btnNorm">Normalize</button>
+        <button id="btnInvert">Invert</button>
+        <button id="btnFlipH">Mirror H</button>
+        <button id="btnFlipV">Mirror V</button>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Palette &amp; Quantization</summary>
+      <div class="field"><label>Palette</label><select id="palette"></select></div>
+      <p class="hint">Enabled colours (click to toggle):</p>
+      <div id="colorChecks" class="checks"></div>
+      <div class="field"><label>Colour distance</label>
+        <select id="colorspace">
+          <option value="rgb">RGB (Euclidean)</option>
+          <option value="yuv">YUV (perceptual)</option>
+          <option value="oklab">OKLab (best perceptual)</option>
+          <option value="rainbow">Rainbow (hue-weighted)</option>
+        </select>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Dithering &amp; C64 Constraints</summary>
+      <div class="field"><label>Ordered dither</label>
+        <select id="dither">
+          <option value="none">None</option>
+          <option value="bayer2x2">Bayer 2×2</option>
+          <option value="bayer4x4" selected>Bayer 4×4</option>
+          <option value="bayer8x8">Bayer 8×8</option>
+        </select>
+      </div>
+      <div class="field"><label><span>Dither strength</span><b id="vStrength">32</b></label><input id="strength" type="range" min="0" max="128" value="32"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="chkClash" checked> Enforce ≤4 colours per 8×8 cell</label>
+        <label><input type="checkbox" id="chkBg"> Lock background colour 0 (black)</label>
+      </div>
+      <div class="field"><label>Background colour</label><select id="bgColor"></select></div>
+    </details>
+
+    <div class="row btn-row"><button id="btnDownload" class="go">Download .kla</button><button id="btnPNG">PNG</button></div>
+    <div class="row btn-row"><button id="btnOpen" class="go">Open in Editor →</button></div>
+    <p id="status" class="status">Drop an image anywhere to begin</p>
+  </aside>
+
+  <main id="main">
+    <div id="bar"><a href="index.html">← Back to Editor</a><span id="info">320×200 · Koala multicolour</span></div>
+    <div id="drop"><div id="dropHint">Drop an image here or click <b>Choose Image</b></div></div>
+  </main>
+</div>
+<input type="file" id="fileInput2" accept="image/*" hidden>
+<script src="js/palettes.js?v=1"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/convert.js?v=1"></script>
+</body>
+</html>

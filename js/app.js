@@ -455,5 +455,23 @@ window.addEventListener('blur', () => { shiftDown = altDown = ctrlDown = spaceDo
 buildUI();
 refreshColors(); refreshTools(); refreshPatterns(); refreshSlots();
 fitCanvas();
-setStatus('Ready — drop a .kla / .png or press Server Load');
+if (new URLSearchParams(location.search).get('import') === '1') {
+  try {
+    const raw = localStorage.getItem('creapix64_import');
+    if (raw) {
+      const p = JSON.parse(raw);
+      const pg = E.newPage();
+      pg.c.set(p.c); pg.d.set(p.d); pg.bg = p.bg || 0;
+      E.computeClash(pg);
+      eng.loadPage(pg);
+      if (p.palette >= 0 && p.palette < 5) eng.palette = p.palette;
+      localStorage.removeItem('creapix64_import');
+      render(); refreshColors();
+      setStatus('Imported from Converter — Ctrl+Z to undo');
+      history.replaceState(null, '', 'index.html');
+    }
+  } catch (err) { setStatus('Import failed: ' + err.message); }
+} else {
+  setStatus('Ready — drop a .kla / .png or press Server Load');
+}
 })();

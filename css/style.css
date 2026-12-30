@@ -18,7 +18,9 @@ button:hover,select:hover{border-color:var(--accent)}
 button:active{background:#3b3b4a}
 button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .row{display:flex;gap:6px;margin-bottom:6px}
-.row button{flex:1}
+.row button,.row .navlink{flex:1;text-align:center;text-decoration:none;display:block}
+.row .navlink{background:#332d20;border-color:var(--accent);color:var(--accent);padding:6px 8px}
+.row .navlink:hover{background:#443a26}
 .status{margin:6px 0 10px;padding:5px 7px;background:#1c1c24;border-left:3px solid var(--accent);
   color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details{border-top:1px solid var(--line);padding:8px 0}
