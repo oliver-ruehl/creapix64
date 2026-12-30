@@ -13,6 +13,7 @@ const gctx = gridCanvas.getContext('2d');
 const scratchPage = E.newPage();
 
 let zoom = 3, camX = 0, camY = 0;
+let onionSkin = false;
 let drawing = false, rightBtn = false, panning = false;
 let dragX0 = 0, dragY0 = 0, dragX1 = 0, dragY1 = 0, dragActive = false;
 let spaceDown = false, shiftDown = false, altDown = false, ctrlDown = false;
@@ -48,8 +49,26 @@ function download(blob, name) {
 /* ---- Rendering ---- */
 function render() {
   const rgba = E.renderRGBA(eng.current, eng.palette, eng.colorClashView, eng.ditherTransparency);
-  imageData.data.set(rgba);
-  ctx.putImageData(imageData, 0, 0);
+  if (onionSkin && eng.page > 0) {
+    // Ghost the previous page at 50% over the current page (an opaque black
+    // current background would otherwise hide anything composited underneath).
+    const prev = E.renderRGBA(eng.pages[eng.page - 1], eng.palette, false, false);
+    const dst = imageData.data;
+    for (let i = 0; i < E.W * E.H; i++) {
+      const o = i * 4;
+      const a = rgba[o + 3] / 255;
+      const p = (prev[o + 3] / 255) * 0.5;
+      const outA = p + a * (1 - p);
+      if (outA === 0) { dst[o+3] = 0; continue; }
+      for (let k = 0; k < 3; k++)
+        dst[o + k] = Math.round((prev[o + k] * p + rgba[o + k] * a * (1 - p)) / outA);
+      dst[o + 3] = Math.round(outA * 255);
+    }
+    ctx.putImageData(imageData, 0, 0);
+  } else {
+    imageData.data.set(rgba);
+    ctx.putImageData(imageData, 0, 0);
+  }
   canvas.style.width = (E.W * zoom) + 'px';
   canvas.style.height = (E.H * zoom) + 'px';
   canvas.style.left = camX + 'px';
@@ -470,6 +489,7 @@ function buildUI() {
   $('chkCell').onchange = e => { eng.cellGrid = e.target.checked; render(); };
   $('chkPixel').onchange = e => { eng.pixelGrid = e.target.checked; render(); };
   $('chkDitherTr').onchange = e => { eng.ditherTransparency = e.target.checked; render(); };
+  $('chkOnion').onchange = e => { onionSkin = e.target.checked; render(); };
   $('brushSize').oninput = e => { eng.brushSize = +e.target.value; $('brushOut').textContent = eng.brushSize; };
   $('lineStep').oninput = e => { eng.lineStep = +e.target.value; $('stepOut').textContent = eng.lineStep; };
 
@@ -486,6 +506,7 @@ function buildUI() {
   $('btnFit').onclick = fitCanvas;
   $('btnPrevPage').onclick = () => switchPage(eng.page - 1);
   $('btnNextPage').onclick = () => switchPage(eng.page + 1);
+  $('btnOnion').onclick = () => { onionSkin = !onionSkin; refreshTools(); render(); };
   $('btnGif').onclick = exportGIF;
   $('btnGifPreview').onclick = openGifPreview;
   $('gifClose').onclick = closeGifPreview;
@@ -522,6 +543,8 @@ function refreshTools() {
   $('chkCell').checked = eng.cellGrid;
   $('chkPixel').checked = eng.pixelGrid;
   $('chkDitherTr').checked = eng.ditherTransparency;
+  $('chkOnion').checked = onionSkin;
+  $('btnOnion').classList.toggle('on', onionSkin);
   $('brushSize').value = eng.brushSize; $('brushOut').textContent = eng.brushSize;
   $('lineStep').value = eng.lineStep; $('stepOut').textContent = eng.lineStep;
 }
@@ -629,6 +652,7 @@ window.addEventListener('keydown', e => {
     case 'r': eng.tool = E.TOOL_RECT; break;
     case 'e': eng.tool = E.TOOL_CIRCLE; break;
     case 'o': eng.ditherTransparency = !eng.ditherTransparency; break;
+    case 'k': onionSkin = !onionSkin; break;
     case '[': eng.brushSize = Math.max(1, eng.brushSize - 1); break;
     case ']': eng.brushSize = Math.min(128, eng.brushSize + 1); break;
     case ',': eng.lineStep = Math.max(1, eng.lineStep - 1); break;

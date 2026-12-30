@@ -64,6 +64,7 @@ summary{cursor:pointer;font-weight:600;text-transform:uppercase;font-size:11px;l
 #pageDots .dot.active{border-color:var(--accent);background:var(--accent)}
 #toolbar #zoomLabel{margin-right:8px;white-space:nowrap}
 #toolbar button{white-space:nowrap}
+#toolbar button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 #toolbar .gifdelay{display:flex;align-items:center;gap:4px;white-space:nowrap}
 #toolbar .gifdelay input{width:44px;background:#1c1c24;color:var(--ink);border:1px solid var(--line);padding:3px 4px;font:inherit}
 #viewport{flex:1;position:relative;overflow:hidden;
