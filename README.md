@@ -46,6 +46,12 @@ storage endpoint for server-side saves.
 - **My Saves** dropdown lists the IDs created in this browser (`localStorage`) for
   one-click reload; **Server Load** restores the URL's ID (or your most recent save,
   with a fallback to the legacy `c64.kla` slot).
+- **Owner tokens per browser**: a random token in `localStorage` is hashed (`SHA-256`) into
+  `owner_hash` in the share JSON; only its creator can overwrite or delete that saved ID
+  (**Delete Save**), while public `?id=` links stay readable by everyone.
+- **Live Paint**: click **Live Paint** (or open `?room=<8hex>`) to paint together in real time
+  over the shared Node WebSocket server (`tools.packologe.de/ws`), with live peer cursors and
+  room snapshots in `data/live/<room>.bin`.
 
 ## Controls
 
@@ -95,7 +101,9 @@ storage endpoint for server-side saves.
 - `GET api.php?get=c64.kla` — fetch base64-encoded file
 - `POST api.php` with `{"name":"c64.kla","data":"<base64>"}` — save file
 - `GET api.php?share=<8hex>` — load a shared drawing + palette
-- `POST api.php` with `{"share":"<base64 .kla>","palette":0..4}` → `{"id":"<8hex>"}`
+- `POST api.php` with `{"share":"<base64 .kla>","palette":0..4,"owner":"<64hex>"}` → `{"id":"<8hex>"}`
+- `POST api.php` with `{"update":"<8hex>","share":"...","owner":"..."}` — owner-only overwrite
+- `POST api.php` with `{"delete":"<8hex>","owner":"..."}` — owner-only delete
 
 Allowed names: `c64.kla`, `c64.png`, `backup.kla`, `backup.png`, `autosave.kla`,
 `settings.json`, `brushes.bin` (max 2 MiB).

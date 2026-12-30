@@ -24,6 +24,9 @@ button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .aspectbar{margin:0 0 6px;padding:6px 8px;background:#1c1c24;border:1px solid var(--line)}
 .aspectbar label{display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;color:var(--ink)}
 .aspectbar input{accent-color:var(--accent)}
+.live-status{margin:6px 0 0;padding:5px 7px;background:#123026;border-left:3px solid #4ecdc4;
+  font-size:11px;color:#9df3e2;letter-spacing:.04em;font-family:var(--mono)}
+button#btnLive.live-on{background:#185b4a;border-color:#4ecdc4;color:#c8fff2}
 .status{margin:6px 0 10px;padding:5px 7px;background:#1c1c24;border-left:3px solid var(--accent);
   color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details{border-top:1px solid var(--line);padding:8px 0}

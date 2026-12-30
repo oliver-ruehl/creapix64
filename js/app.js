@@ -151,6 +151,7 @@ function drawGridOverlay() {
   if (dragActive && drawing) {
     drawShapePreview(oc, w, h);
   }
+  if (window.CPCollab) window.CPCollab.drawCursors(oc);
 }
 
 /* Render the pending shape using the engine's real brush/pattern semantics,
@@ -339,7 +340,7 @@ async function createShareLink() {
     const r = await fetch('api.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ share: b64, palette: eng.palette })
+      body: JSON.stringify({ share: b64, palette: eng.palette, owner: ownerToken() })
     });
     const j = await r.json();
     if (!r.ok || !j.id) throw new Error(j.error || 'share failed');
@@ -353,9 +354,23 @@ async function createShareLink() {
     return link;
   } catch (err) { toast('Share failed: ' + err.message); }
 }
+async function deleteShared(id) {
+  if (!confirm('Delete saved artwork ' + id + ' from the server?')) return;
+  try {
+    const r = await fetch('api.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delete: id, owner: ownerToken() })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'delete failed');
+    try { localStorage.setItem(SAVES_KEY, JSON.stringify(getMySaves().filter(s => s.id !== id))); } catch (e) {}
+    refreshSaveList();
+    toast('Deleted save ' + id);
+  } catch (err) { toast('Delete failed: ' + err.message); }
+}
 async function loadShared(id) {
   try {
-    const r = await fetch('api.php?share=' + encodeURIComponent(id), { cache: 'no-store' });
+    const r = await fetch('api.php?share=' + encodeURIComponent(id) + '&owner=' + encodeURIComponent(ownerToken()), { cache: 'no-store' });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'not_found');
     eng.loadPage(E.loadKla(base64Decode(j.data)));
@@ -423,6 +438,18 @@ async function apiPost(name, bytes) {
   if (!r.ok) throw new Error(j.error || 'save failed');
   return j;
 }
+const OWNER_KEY = 'creapix64_owner';
+function ownerToken() {
+  let t;
+  try { t = localStorage.getItem(OWNER_KEY); } catch (e) {}
+  if (!t || !/^[0-9a-f]{32,128}$/i.test(t)) {
+    const b = new Uint8Array(32);
+    if (crypto.getRandomValues) crypto.getRandomValues(b);
+    t = Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(OWNER_KEY, t); } catch (e) {}
+  }
+  return t;
+}
 const SAVES_KEY = 'creapix64_saves';
 function getMySaves() {
   try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
@@ -446,7 +473,7 @@ async function saveWithId() {
     const b64 = base64Encode(E.saveKla(eng.current));
     const r = await fetch('api.php', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ share: b64, palette: eng.palette })
+      body: JSON.stringify({ share: b64, palette: eng.palette, owner: ownerToken() })
     });
     const j = await r.json();
     if (!r.ok || !j.id) throw new Error(j.error || 'save failed');
@@ -541,7 +568,10 @@ function buildUI() {
   window.MP_PALETTES.forEach((p, i) => {
     const o = document.createElement('option'); o.value = i; o.textContent = p.name; sel.appendChild(o);
   });
-  sel.addEventListener('change', () => { eng.palette = +sel.value; refreshColors(); render(); });
+  sel.addEventListener('change', () => {
+    eng.palette = +sel.value; refreshColors(); render();
+    if (window.CPCollab) window.CPCollab.onPaletteChanged(eng.palette);
+  });
 
   const tools = $('tools');
   toolNames.forEach(([label, id]) => {
@@ -608,6 +638,12 @@ function buildUI() {
   $('btnSaveKLA').onclick = () => exportKLA('c64');
   $('btnServerSave').onclick = () => saveWithId();
   $('btnShare').onclick = createShareLink;
+  $('btnLive').onclick = () => window.CPCollab && window.CPCollab.toggle();
+  $('btnDeleteSave').onclick = () => {
+    const id = $('saveList').value;
+    if (!id) { toast('Select one of your saves first'); return; }
+    deleteShared(id);
+  };
   $('btnServerLoad').onclick = () => serverLoad();
   $('saveList').onchange = async e => {
     const id = e.target.value;
@@ -701,9 +737,11 @@ canvas.addEventListener('pointermove', e => {
     render();
     return;
   }
-  if (!drawing) return;
   const pt = screenToCanvas(e.clientX - $('viewport').getBoundingClientRect().left,
                             e.clientY - $('viewport').getBoundingClientRect().top);
+  if (window.CPCollab && pt.inside)
+    window.CPCollab.onCursor(pt.x, pt.y, eng.fg | (eng.bk << 4));
+  if (!drawing) return;
   let cx = Math.max(0, Math.min(E.W - 1, pt.x));
   let cy = Math.max(0, Math.min(E.H - 1, pt.y));
   if (shiftDown && eng.tool === E.TOOL_PIXEL && eng.beforeSnapshot) {
@@ -811,9 +849,25 @@ window.addEventListener('keyup', e => {
 window.addEventListener('blur', () => { shiftDown = altDown = ctrlDown = spaceDown = false; updateModifiers(); });
 
 /* ---- Init ---- */
+function setLiveStatus(info) {
+  const el = $('liveStatus');
+  if (!el) return;
+  if (!info) { el.hidden = true; el.textContent = ''; $('btnLive').classList.remove('live-on'); return; }
+  el.hidden = false;
+  $('btnLive').classList.add('live-on');
+  el.textContent = `Live · room ${info.room} · ${info.count} painter${info.count === 1 ? '' : 's'}`;
+}
+function onLivePalette(idx) {
+  if (idx >= 0 && idx < window.MP_PALETTES.length) {
+    eng.palette = idx; $('paletteSel').value = String(idx);
+    refreshColors(); render();
+  }
+}
 buildUI();
 refreshColors(); refreshTools(); refreshPatterns(); refreshSlots(); refreshSaveList();
 fitCanvas();
+if (window.CPCollab) window.CPCollab.init({ eng, render, toast, canvas,
+  setStatus: setLiveStatus, onPalette: onLivePalette });
 const params = new URLSearchParams(location.search);
 const shareId = params.get('id');
 if (shareId && /^[0-9a-f]{8}$/i.test(shareId)) {
