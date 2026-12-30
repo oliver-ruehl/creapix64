@@ -19,6 +19,11 @@ storage endpoint for server-side saves.
 
 ## Features
 
+- **Standalone Image Converter** (`convert.html`, linked from the editor) — upload or
+  drop any image, crop/normalize/invert/mirror/adjust brightness/contrast/saturation/
+  blur/threshold, quantize in RGB/YUV/OKLab/Rainbow space with Bayer 2×2/4×4/8×8
+  ordered dithering and per-8×8-cell 4-colour clash enforcement, then download
+  `.kla`/PNG or hand off directly to the editor as an undoable step
 - **5 authentic C64 palettes** — Default, Pepto, Colodore, Jampal, Ptoing
 - **16 dither patterns** — 8×8 bitmaps recovered from the original app
 - **16 pages** for animation frames or brush sheets
@@ -62,7 +67,8 @@ storage endpoint for server-side saves.
 
 | Path | Purpose |
 |---|---|
-| `index.html`, `css/style.css` | UI |
+| `index.html`, `css/style.css` | Editor UI |
+| `convert.html`, `js/convert.js` | Standalone image-to-C64 converter |
 | `js/app.js` | Input, rendering, shortcuts, server persistence |
 | `js/engine.js` | 320×200×16-page C64 model, tools, undo/redo, `.kla` + PNG codec |
 | `js/palettes.js` | 5 palettes + 16 dither patterns |
