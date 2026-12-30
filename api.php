@@ -2,15 +2,23 @@
 /**
  * Creapix64 — server-side storage (no database).
  *   GET  api.php?get=c64.kla|c64.png|settings.json|brushes.bin|backup.kla|list
+ *   GET  api.php?share=<8hex>      -> base64 .kla + palette for a shared drawing
  *   POST api.php  { name: "c64.kla"|..., data: "<base64>" }  (or ?save=...)
+ *   POST api.php  { share: "<base64 .kla>", palette: 0..4 } -> { id }
  * Files live in ./data/, web-protected by .htaccess. Writes use flock + atomic rename.
  */
 header('Content-Type: application/json; charset=utf-8');
 
 $storeDir = __DIR__ . '/data';
+$shareDir = $storeDir . '/shares';
 if (!is_dir($storeDir)) @mkdir($storeDir, 0700, true);
 if (is_dir($storeDir) && !file_exists($storeDir . '/.htaccess')) {
     @file_put_contents($storeDir . '/.htaccess', "Require all denied\n");
+}
+if (!is_dir($shareDir)) @mkdir($shareDir, 0700, true);
+
+function validShareId($id) {
+    return is_string($id) && (bool) preg_match('/^[0-9a-f]{8}$/', $id);
 }
 
 $ALLOWED = ['c64.kla', 'c64.png', 'settings.json', 'brushes.bin', 'backup.kla', 'backup.png', 'autosave.kla'];
@@ -44,6 +52,17 @@ if ($method === 'GET') {
         flock($lock, LOCK_UN); fclose($lock);
         send(200, ['files' => $files]);
     }
+    if (isset($_GET['share'])) {
+        $id = strtolower($_GET['share']);
+        if (!validShareId($id)) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_id']); }
+        $path = $shareDir . '/' . $id . '.json';
+        if (!file_exists($path)) { flock($lock, LOCK_UN); fclose($lock); send(404, ['error' => 'not_found']); }
+        $obj = json_decode(file_get_contents($path), true);
+        if (!is_array($obj) || !isset($obj['data'])) { flock($lock, LOCK_UN); fclose($lock); send(500, ['error' => 'corrupt']); }
+        flock($lock, LOCK_UN); fclose($lock);
+        send(200, ['id' => $id, 'data' => $obj['data'], 'palette' => $obj['palette'] ?? 0,
+                   'created' => $obj['created'] ?? null]);
+    }
     $name = safeName($_GET['get'] ?? '');
     if (!$name) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_name']); }
     $path = $storeDir . '/' . $name;
@@ -57,6 +76,21 @@ if ($method === 'POST') {
     $body = file_get_contents('php://input');
     $data = json_decode($body, true);
     if (!is_array($data)) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_json']); }
+    if (isset($data['share'])) {
+        $b64 = $data['share'];
+        if (!is_string($b64)) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_payload']); }
+        $raw = base64_decode($b64, true);
+        if ($raw === false || strlen($raw) !== 10003) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_kla_size']); }
+        $pal = isset($data['palette']) ? max(0, min(4, (int)$data['palette'])) : 0;
+        $id = bin2hex(random_bytes(4));
+        while (file_exists($shareDir . '/' . $id . '.json')) $id = bin2hex(random_bytes(4));
+        $payload = ['data' => $b64, 'palette' => $pal, 'created' =>gmdate('c')];
+        $tmp = $shareDir . '/.tmp.' . bin2hex(random_bytes(6));
+        if (file_put_contents($tmp, json_encode($payload)) === false) { @unlink($tmp); flock($lock, LOCK_UN); fclose($lock); send(500, ['error' => 'write_failed']); }
+        if (!rename($tmp, $shareDir . '/' . $id . '.json')) { @unlink($tmp); flock($lock, LOCK_UN); fclose($lock); send(500, ['error' => 'rename_failed']); }
+        flock($lock, LOCK_UN); fclose($lock);
+        send(200, ['ok' => true, 'id' => $id]);
+    }
     $name = safeName($data['name'] ?? ($_GET['save'] ?? ''));
     $b64 = $data['data'] ?? null;
     if (!$name || !is_string($b64)) { flock($lock, LOCK_UN); fclose($lock); send(400, ['error' => 'bad_payload']); }

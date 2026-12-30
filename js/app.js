@@ -305,6 +305,41 @@ function exportGIF() {
   toast(`Exported ${frames.length} pages to GIF`);
 }
 
+/* ---- Sharing (URL is the identity, no login) ---- */
+async function createShareLink() {
+  try {
+    const b64 = base64Encode(E.saveKla(eng.current));
+    const r = await fetch('api.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ share: b64, palette: eng.palette })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.id) throw new Error(j.error || 'share failed');
+    const url = new URL(location.href);
+    url.search = '?id=' + j.id;
+    const link = url.toString();
+    history.replaceState(null, '', url.pathname + url.search);
+    try { await navigator.clipboard.writeText(link); toast('Share link copied: ' + link); }
+    catch (e) { toast('Share link: ' + link); }
+    return link;
+  } catch (err) { toast('Share failed: ' + err.message); }
+}
+async function loadShared(id) {
+  try {
+    const r = await fetch('api.php?share=' + encodeURIComponent(id), { cache: 'no-store' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'not_found');
+    eng.loadPage(E.loadKla(base64Decode(j.data)));
+    if (typeof j.palette === 'number' && j.palette >= 0 && j.palette < 5) eng.palette = j.palette;
+    refreshColors(); render();
+    toast('Shared drawing loaded (' + id + ')');
+  } catch (err) {
+    // URL identity is preserved — never silently reset to index.html
+    toast('Shared link unavailable (' + id + ') — address kept');
+  }
+}
+
 /* ---- Animation preview overlay ---- */
 let gifFrames = [], gifIndex = 0, gifTimer = null, gifPlaying = false;
 function renderGifFrame() {
@@ -499,6 +534,7 @@ function buildUI() {
   $('btnSavePNG').onclick = () => exportPNG('c64');
   $('btnSaveKLA').onclick = () => exportKLA('c64');
   $('btnServerSave').onclick = () => serverSave('c64.kla', false);
+  $('btnShare').onclick = createShareLink;
   $('btnServerLoad').onclick = () => serverLoad('c64.kla');
   $('btnNew').onclick = () => { if (confirm('Clear all 16 pages?')) { eng.reset(); render(); toast('New canvas'); } };
   $('btnUndo').onclick = () => { if (eng.undo()) { render(); toast('Undo'); } };
@@ -677,7 +713,13 @@ window.addEventListener('blur', () => { shiftDown = altDown = ctrlDown = spaceDo
 buildUI();
 refreshColors(); refreshTools(); refreshPatterns(); refreshSlots();
 fitCanvas();
-if (new URLSearchParams(location.search).get('import') === '1') {
+const params = new URLSearchParams(location.search);
+const shareId = params.get('id');
+if (shareId && /^[0-9a-f]{8}$/i.test(shareId)) {
+  loadShared(shareId.toLowerCase());
+} else if (shareId) {
+  toast('Invalid share ID — address kept');
+} else if (params.get('import') === '1') {
   try {
     const raw = localStorage.getItem('creapix64_import');
     if (raw) {

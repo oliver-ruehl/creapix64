@@ -39,6 +39,9 @@ storage endpoint for server-side saves.
 - **Undo / Redo** (32 steps)
 - **Import / Export:** Koala `.kla` (10003 bytes), 320×200 PNG, drag-and-drop
 - **Server-side saves** via `api.php` with `flock` + atomic rename
+- **URL sharing** — **Share Link** stores the current page under an 8-hex ID and
+  gives a short `?id=xxxxxxxx` link; opening it loads the drawing and palette
+  (URL identity is never silently reset, no login needed)
 
 ## Controls
 
@@ -86,6 +89,8 @@ storage endpoint for server-side saves.
 - `GET api.php?list` — list saved files
 - `GET api.php?get=c64.kla` — fetch base64-encoded file
 - `POST api.php` with `{"name":"c64.kla","data":"<base64>"}` — save file
+- `GET api.php?share=<8hex>` — load a shared drawing + palette
+- `POST api.php` with `{"share":"<base64 .kla>","palette":0..4}` → `{"id":"<8hex>"}`
 
 Allowed names: `c64.kla`, `c64.png`, `backup.kla`, `backup.png`, `autosave.kla`,
 `settings.json`, `brushes.bin` (max 2 MiB).
