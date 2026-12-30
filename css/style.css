@@ -18,7 +18,9 @@ button:hover,select:hover{border-color:var(--accent)}
 button:active{background:#3b3b4a}
 button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .row{display:flex;gap:6px;margin-bottom:6px}
-.row button,.row .navlink{flex:1;text-align:center;text-decoration:none;display:block}
+.row button,.row .navlink{flex:1;text-align:center;text-decoration:none;display:block;white-space:nowrap}
+#btnDeleteSave,#btnLive{font-size:10px;padding:5px 4px;flex:0 0 auto}
+select#saveList{flex:1;min-width:0}
 .row .navlink{background:#332d20;border-color:var(--accent);color:var(--accent);padding:6px 8px}
 .row .navlink:hover{background:#443a26}
 .aspectbar{margin:0 0 6px;padding:6px 8px;background:#1c1c24;border:1px solid var(--line)}

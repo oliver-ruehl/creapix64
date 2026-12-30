@@ -17,6 +17,12 @@ storage endpoint for server-side saves.
 
 **https://tools.packologe.de/creapix64/**
 
+## Screenshots
+
+| Editor | Image Converter |
+| :-- | :-- |
+| ![Creapix64 editor](screenshots/editor.png) | ![Creapix64 converter](screenshots/converter.png) |
+
 ## Features
 
 - **Standalone Image Converter** (`convert.html`, linked from the editor) — upload or
