@@ -14,6 +14,10 @@ const scratchPage = E.newPage();
 
 let zoom = 3, camX = 0, camY = 0;
 let onionSkin = false;
+let c64Aspect = false;
+const ASPECT = 1.2;   /* VIC-II pixel width/height ratio for Koala multicolour */
+function dispW() { return E.W * zoom * (c64Aspect ? ASPECT : 1); }
+function dispH() { return E.H * zoom; }
 let drawing = false, rightBtn = false, panning = false;
 let dragX0 = 0, dragY0 = 0, dragX1 = 0, dragY1 = 0, dragActive = false;
 let spaceDown = false, shiftDown = false, altDown = false, ctrlDown = false;
@@ -69,8 +73,8 @@ function render() {
     imageData.data.set(rgba);
     ctx.putImageData(imageData, 0, 0);
   }
-  canvas.style.width = (E.W * zoom) + 'px';
-  canvas.style.height = (E.H * zoom) + 'px';
+  canvas.style.width = dispW() + 'px';
+  canvas.style.height = dispH() + 'px';
   canvas.style.left = camX + 'px';
   canvas.style.top = camY + 'px';
   $('pageLabel').textContent = `Page ${eng.page + 1} / ${E.PAGES}`;
@@ -131,8 +135,8 @@ function drawGridOverlay() {
     for (let x = 0; x <= E.W; x++) { gctx.beginPath(); gctx.moveTo(x * 4, 0); gctx.lineTo(x * 4, h); gctx.stroke(); }
     for (let y = 0; y <= E.H; y++) { gctx.beginPath(); gctx.moveTo(0, y * 4); gctx.lineTo(w, y * 4); gctx.stroke(); }
   }
-  overlay.style.width = (E.W * zoom) + 'px';
-  overlay.style.height = (E.H * zoom) + 'px';
+  overlay.style.width = dispW() + 'px';
+  overlay.style.height = dispH() + 'px';
   overlay.style.left = camX + 'px';
   overlay.style.top = camY + 'px';
   const oc = overlay.getContext('2d');
@@ -223,14 +227,16 @@ function drawShapePreview(oc, w, h) {
 
 function fitCanvas() {
   const vp = $('viewport');
-  zoom = Math.min((vp.clientWidth - 24) / E.W, (vp.clientHeight - 24) / E.H);
+  const ax = c64Aspect ? ASPECT : 1;
+  zoom = Math.min((vp.clientWidth - 24) / (E.W * ax), (vp.clientHeight - 24) / E.H);
   zoom = Math.max(0.5, Math.min(12, zoom));
-  camX = Math.round((vp.clientWidth - E.W * zoom) / 2);
-  camY = Math.round((vp.clientHeight - E.H * zoom) / 2);
+  camX = Math.round((vp.clientWidth - dispW()) / 2);
+  camY = Math.round((vp.clientHeight - dispH()) / 2);
   render();
 }
 function screenToCanvas(sx, sy) {
-  const x = Math.floor((sx - camX) / zoom), y = Math.floor((sy - camY) / zoom);
+  const x = Math.floor((sx - camX) / (zoom * (c64Aspect ? ASPECT : 1)));
+  const y = Math.floor((sy - camY) / zoom);
   return { x, y, inside: x >= 0 && x < E.W && y >= 0 && y < E.H };
 }
 
@@ -525,6 +531,13 @@ function buildUI() {
   $('chkPixel').onchange = e => { eng.pixelGrid = e.target.checked; render(); };
   $('chkDitherTr').onchange = e => { eng.ditherTransparency = e.target.checked; render(); };
   $('chkOnion').onchange = e => { onionSkin = e.target.checked; render(); };
+  $('chkAspect').onchange = e => {
+    c64Aspect = e.target.checked;
+    const vp = $('viewport');
+    camX = Math.round((vp.clientWidth - dispW()) / 2);
+    camY = Math.round((vp.clientHeight - dispH()) / 2);
+    render();
+  };
   $('brushSize').oninput = e => { eng.brushSize = +e.target.value; $('brushOut').textContent = eng.brushSize; };
   $('lineStep').oninput = e => { eng.lineStep = +e.target.value; $('stepOut').textContent = eng.lineStep; };
 
@@ -580,6 +593,7 @@ function refreshTools() {
   $('chkPixel').checked = eng.pixelGrid;
   $('chkDitherTr').checked = eng.ditherTransparency;
   $('chkOnion').checked = onionSkin;
+  $('chkAspect').checked = c64Aspect;
   $('btnOnion').classList.toggle('on', onionSkin);
   $('brushSize').value = eng.brushSize; $('brushOut').textContent = eng.brushSize;
   $('lineStep').value = eng.lineStep; $('stepOut').textContent = eng.lineStep;

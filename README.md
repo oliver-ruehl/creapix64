@@ -31,6 +31,7 @@ storage endpoint for server-side saves.
   **animated GIF export** of all non-empty pages (configurable frame delay), plus a
   **Preview** overlay that plays the animation in-app with pause/delay controls,
   and **onion skin** (`K` / Onion button) ghosting the previous page at 50%
+- **C64 pixel aspect toggle** (1.2× wide, non-square VIC-II pixels)
 - **Tools:** Pixel, Line, Rect, Circle, Fill, Grab Brush
 - **Channel modifiers:** Shift = dither channel only, Alt = colour channels only
 - **Brush builder:** grab any region, store in 8 slots, paint with it
