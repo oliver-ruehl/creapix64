@@ -260,22 +260,68 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(() => serverSave('autosave.kla', true), 4000);
 }
 
-function exportGIF() {
+function collectAnimationFrames() {
   const frames = [];
-  const delayCs = Math.max(2, Math.min(255, +$('gifDelay').value || 10));
   for (let p = 0; p < E.PAGES; p++) {
     const pg = eng.pages[p];
     if (!pageHasContent(pg)) continue;
     const indices = new Uint8Array(E.W * E.H);
     for (let i = 0; i < indices.length; i++)
       indices[i] = (pg.d[i] ? (pg.c[i] >> 4) : (pg.c[i] & 15)) & 15;
-    frames.push({ indices, delayCs });
+    frames.push({ page: p, indices });
   }
+  return frames;
+}
+function gifDelayCs() {
+  return Math.max(2, Math.min(255, +$('gifDelay').value || 10));
+}
+function exportGIF() {
+  const frames = collectAnimationFrames();
   if (!frames.length) { toast('No non-empty pages to export'); return; }
+  const delayCs = gifDelayCs();
+  for (const f of frames) f.delayCs = delayCs;
   const pal = (window.MP_PALETTES[eng.palette] || window.MP_PALETTES[0]).rgb;
   const bytes = window.MPGif.encodeGIF(frames, window.MPGif.makePalette(pal), E.W, E.H);
   download(new Blob([bytes], { type: 'image/gif' }), 'creapix64-animation.gif');
   toast(`Exported ${frames.length} pages to GIF`);
+}
+
+/* ---- Animation preview overlay ---- */
+let gifFrames = [], gifIndex = 0, gifTimer = null, gifPlaying = false;
+function renderGifFrame() {
+  if (!gifFrames.length) return;
+  const f = gifFrames[gifIndex];
+  const pal = (window.MP_PALETTES[eng.palette] || window.MP_PALETTES[0]).rgb;
+  const c = $('gifCanvas'), g = c.getContext('2d');
+  const im = g.createImageData(E.W, E.H), d = im.data;
+  for (let i = 0; i < E.W * E.H; i++) {
+    const rgb = pal[f.indices[i]], o = i * 4;
+    d[o] = rgb[0]; d[o+1] = rgb[1]; d[o+2] = rgb[2]; d[o+3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  $('gifFrameInfo').textContent = `Frame ${gifIndex + 1} / ${gifFrames.length} · Page ${f.page + 1}`;
+}
+function gifRestartTimer() {
+  clearInterval(gifTimer);
+  if (!gifPlaying || gifFrames.length < 2) return;
+  gifTimer = setInterval(() => {
+    gifIndex = (gifIndex + 1) % gifFrames.length;
+    renderGifFrame();
+  }, gifDelayCs() * 10);
+}
+function openGifPreview() {
+  gifFrames = collectAnimationFrames();
+  if (!gifFrames.length) { toast('No non-empty pages to preview'); return; }
+  gifIndex = 0; gifPlaying = true;
+  $('gifModal').hidden = false;
+  $('gifPreviewDelay').value = $('gifDelay').value;
+  $('gifPlayPause').textContent = 'Pause';
+  renderGifFrame();
+  gifRestartTimer();
+}
+function closeGifPreview() {
+  clearInterval(gifTimer); gifTimer = null; gifPlaying = false;
+  $('gifModal').hidden = true;
 }
 
 /* ---- Server persistence ---- */
@@ -441,6 +487,19 @@ function buildUI() {
   $('btnPrevPage').onclick = () => switchPage(eng.page - 1);
   $('btnNextPage').onclick = () => switchPage(eng.page + 1);
   $('btnGif').onclick = exportGIF;
+  $('btnGifPreview').onclick = openGifPreview;
+  $('gifClose').onclick = closeGifPreview;
+  $('gifModal').onclick = e => { if (e.target === $('gifModal')) closeGifPreview(); };
+  $('gifPlayPause').onclick = () => {
+    gifPlaying = !gifPlaying;
+    $('gifPlayPause').textContent = gifPlaying ? 'Pause' : 'Play';
+    gifRestartTimer();
+  };
+  $('gifPreviewDelay').onchange = () => {
+    $('gifDelay').value = $('gifPreviewDelay').value;
+    gifRestartTimer();
+  };
+  $('gifDownload').onclick = exportGIF;
   $('btnRepair').onclick = () => {
     eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); render();
     toast('Repaired colour clashes');
@@ -536,6 +595,8 @@ window.addEventListener('drop', e => {
 window.addEventListener('resize', () => { /* keep view */ });
 
 window.addEventListener('keydown', e => {
+  if (!$('gifModal').hidden && e.key === 'Escape') { closeGifPreview(); e.preventDefault(); return; }
+  if (!$('gifModal').hidden) return;
   shiftDown = e.shiftKey; altDown = e.altKey; ctrlDown = e.ctrlKey || e.metaKey;
   updateModifiers();
   const k = e.key;

@@ -28,7 +28,8 @@ storage endpoint for server-side saves.
 - **16 dither patterns** — 8×8 bitmaps recovered from the original app
 - **16 pages** for animation frames or brush sheets, with ◀/▶ buttons,
   16 clickable page indicators (showing active + non-empty pages), and
-  **animated GIF export** of all non-empty pages (configurable frame delay)
+  **animated GIF export** of all non-empty pages (configurable frame delay), plus a
+  **Preview** overlay that plays the animation in-app with pause/delay controls
 - **Tools:** Pixel, Line, Rect, Circle, Fill, Grab Brush
 - **Channel modifiers:** Shift = dither channel only, Alt = colour channels only
 - **Brush builder:** grab any region, store in 8 slots, paint with it

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creapix64 — C64 Pixel Studio</title>
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -89,6 +89,7 @@
       <div id="pageDots" title="16 pages — click to switch"></div>
       <span id="zoomLabel">Zoom 3×</span>
       <label class="gifdelay" title="GIF frame delay in centiseconds (10 = 0.1s)">GIF <input id="gifDelay" type="number" min="2" max="255" value="10">cs</label>
+      <button id="btnGifPreview" title="Preview animation of all non-empty pages">Preview</button>
       <button id="btnGif" title="Export all non-empty pages as an animated GIF">Export GIF</button>
       <button id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
       <button id="btnRedo" title="Redo (Ctrl+Y)">Redo</button>
@@ -102,9 +103,26 @@
 </div>
 <input type="file" id="fileInput" accept=".png,.kla,image/png" hidden>
 
+<div id="gifModal" hidden>
+  <div class="gifbox">
+    <div class="gifhead">
+      <b>Animation Preview</b>
+      <span id="gifFrameInfo"></span>
+      <button id="gifClose" title="Close (Esc)">✕</button>
+    </div>
+    <canvas id="gifCanvas" width="320" height="200"></canvas>
+    <div class="gifcontrols">
+      <button id="gifPlayPause">Pause</button>
+      <label>Delay <input id="gifPreviewDelay" type="number" min="2" max="255" value="10"> cs</label>
+      <button id="gifDownload">Export GIF</button>
+      <span class="gifnote">Non-empty pages in order · loops</span>
+    </div>
+  </div>
+</div>
+
 <script src="js/palettes.js?v=1"></script>
 <script src="js/engine.js?v=1"></script>
 <script src="js/gif.js?v=1"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>
