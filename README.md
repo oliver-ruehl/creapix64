@@ -50,7 +50,7 @@ storage endpoint for server-side saves.
 |---|---|
 | LMB / RMB | Paint foreground / background colour |
 | Middle mouse / Space + drag | Pan canvas |
-| Mouse wheel | Zoom |
+| Mouse wheel | Zoom (over canvas) / switch page (over page dots) |
 | Shift + paint | Snap to straight line (horizontal, vertical, 45°) |
 | Ctrl + paint | Update dither channel only |
 | Alt + paint | Update colour channels only |
@@ -62,7 +62,7 @@ storage endpoint for server-side saves.
 | `K` | Toggle onion skin (previous page at 50%) |
 | `[` / `]` | Brush size (1–128) |
 | `,` / `.` | Line step (1–32) |
-| PgUp / PgDn | Switch page (1–16) |
+| `←` / `→` (or PgUp / PgDn) | Switch page (1–16) |
 | `0`–`9` | Pick colour |
 | F1–F5 | Choose C64 palette |
 | Alt+1..8 / Shift+1..8 | Store / select brush slot |

@@ -114,6 +114,10 @@ function switchPage(n) {
   eng.page = n;
   render();
 }
+$('pageDots').addEventListener('wheel', e => {
+  e.preventDefault();
+  switchPage(eng.page + (e.deltaY < 0 ? 1 : -1));
+}, { passive: false });
 
 function drawGridOverlay() {
   let overlay = document.getElementById('gridOverlay');
@@ -742,8 +746,8 @@ window.addEventListener('keydown', e => {
     case ',': eng.lineStep = Math.max(1, eng.lineStep - 1); break;
     case '.': eng.lineStep = Math.min(32, eng.lineStep + 1); break;
     case 'backspace': eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); break;
-    case 'pageup': switchPage(eng.page + 1); break;
-    case 'pagedown': switchPage(eng.page - 1); break;
+    case 'pageup': case 'arrowright': switchPage(eng.page + 1); break;
+    case 'pagedown': case 'arrowleft': switchPage(eng.page - 1); break;
     default: return;
   }
   e.preventDefault();
