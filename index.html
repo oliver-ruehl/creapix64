@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creapix64 — C64 Pixel Studio</title>
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -81,8 +81,15 @@
 
   <main id="stage">
     <div id="toolbar">
-      <span id="pageLabel">Page 1 / 16</span>
+      <div class="pager">
+        <button id="btnPrevPage" title="Previous page (PgDn)">◀</button>
+        <span id="pageLabel">Page 1 / 16</span>
+        <button id="btnNextPage" title="Next page (PgUp)">▶</button>
+      </div>
+      <div id="pageDots" title="16 pages — click to switch"></div>
       <span id="zoomLabel">Zoom 3×</span>
+      <label class="gifdelay" title="GIF frame delay in centiseconds (10 = 0.1s)">GIF <input id="gifDelay" type="number" min="2" max="255" value="10">cs</label>
+      <button id="btnGif" title="Export all non-empty pages as an animated GIF">Export GIF</button>
       <button id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
       <button id="btnRedo" title="Redo (Ctrl+Y)">Redo</button>
       <button id="btnFit" title="Fit canvas">Fit</button>
@@ -97,6 +104,7 @@
 
 <script src="js/palettes.js?v=1"></script>
 <script src="js/engine.js?v=1"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/gif.js?v=1"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

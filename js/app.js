@@ -57,7 +57,38 @@ function render() {
   $('pageLabel').textContent = `Page ${eng.page + 1} / ${E.PAGES}`;
   $('zoomLabel').textContent = `Zoom ${zoom.toFixed(1)}×`;
   $('undoInfo').textContent = `Undo: ${eng.undoStack.length}  Redo: ${eng.redoStack.length}`;
+  refreshPageDots();
   drawGridOverlay();
+}
+
+function pageHasContent(p) {
+  const c = p.c, d = p.d;
+  for (let i = 0; i < c.length; i++) {
+    if (c[i] !== 0 || d[i] !== 0) return true;
+  }
+  return false;
+}
+function refreshPageDots() {
+  const box = $('pageDots');
+  if (!box.children.length) {
+    for (let i = 0; i < E.PAGES; i++) {
+      const b = document.createElement('button');
+      b.className = 'dot';
+      b.title = 'Page ' + (i + 1);
+      b.addEventListener('click', () => switchPage(i));
+      box.appendChild(b);
+    }
+  }
+  for (let i = 0; i < E.PAGES; i++) {
+    const b = box.children[i];
+    b.classList.toggle('active', i === eng.page);
+    b.classList.toggle('has', i !== eng.page && pageHasContent(eng.pages[i]));
+  }
+}
+function switchPage(n) {
+  if (n < 0 || n >= E.PAGES || n === eng.page) return;
+  eng.page = n;
+  render();
 }
 
 function drawGridOverlay() {
@@ -229,6 +260,24 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(() => serverSave('autosave.kla', true), 4000);
 }
 
+function exportGIF() {
+  const frames = [];
+  const delayCs = Math.max(2, Math.min(255, +$('gifDelay').value || 10));
+  for (let p = 0; p < E.PAGES; p++) {
+    const pg = eng.pages[p];
+    if (!pageHasContent(pg)) continue;
+    const indices = new Uint8Array(E.W * E.H);
+    for (let i = 0; i < indices.length; i++)
+      indices[i] = (pg.d[i] ? (pg.c[i] >> 4) : (pg.c[i] & 15)) & 15;
+    frames.push({ indices, delayCs });
+  }
+  if (!frames.length) { toast('No non-empty pages to export'); return; }
+  const pal = (window.MP_PALETTES[eng.palette] || window.MP_PALETTES[0]).rgb;
+  const bytes = window.MPGif.encodeGIF(frames, window.MPGif.makePalette(pal), E.W, E.H);
+  download(new Blob([bytes], { type: 'image/gif' }), 'creapix64-animation.gif');
+  toast(`Exported ${frames.length} pages to GIF`);
+}
+
 /* ---- Server persistence ---- */
 async function apiGet(name) {
   const r = await fetch('api.php?get=' + encodeURIComponent(name), { cache: 'no-store' });
@@ -389,6 +438,9 @@ function buildUI() {
   $('btnUndo').onclick = () => { if (eng.undo()) { render(); toast('Undo'); } };
   $('btnRedo').onclick = () => { if (eng.redo()) { render(); toast('Redo'); } };
   $('btnFit').onclick = fitCanvas;
+  $('btnPrevPage').onclick = () => switchPage(eng.page - 1);
+  $('btnNextPage').onclick = () => switchPage(eng.page + 1);
+  $('btnGif').onclick = exportGIF;
   $('btnRepair').onclick = () => {
     eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); render();
     toast('Repaired colour clashes');
@@ -521,8 +573,8 @@ window.addEventListener('keydown', e => {
     case ',': eng.lineStep = Math.max(1, eng.lineStep - 1); break;
     case '.': eng.lineStep = Math.min(32, eng.lineStep + 1); break;
     case 'backspace': eng.begin(); E.repairClash(eng.current, window.MP_PALETTES[eng.palette].rgb); eng.commit(); break;
-    case 'pageup': eng.page = Math.min(E.PAGES - 1, eng.page + 1); break;
-    case 'pagedown': eng.page = Math.max(0, eng.page - 1); break;
+    case 'pageup': switchPage(eng.page + 1); break;
+    case 'pagedown': switchPage(eng.page - 1); break;
     default: return;
   }
   e.preventDefault();

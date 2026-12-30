@@ -26,7 +26,9 @@ storage endpoint for server-side saves.
   `.kla`/PNG or hand off directly to the editor as an undoable step
 - **5 authentic C64 palettes** — Default, Pepto, Colodore, Jampal, Ptoing
 - **16 dither patterns** — 8×8 bitmaps recovered from the original app
-- **16 pages** for animation frames or brush sheets
+- **16 pages** for animation frames or brush sheets, with ◀/▶ buttons,
+  16 clickable page indicators (showing active + non-empty pages), and
+  **animated GIF export** of all non-empty pages (configurable frame delay)
 - **Tools:** Pixel, Line, Rect, Circle, Fill, Grab Brush
 - **Channel modifiers:** Shift = dither channel only, Alt = colour channels only
 - **Brush builder:** grab any region, store in 8 slots, paint with it
@@ -70,6 +72,7 @@ storage endpoint for server-side saves.
 | `index.html`, `css/style.css` | Editor UI |
 | `convert.html`, `js/convert.js` | Standalone image-to-C64 converter |
 | `js/app.js` | Input, rendering, shortcuts, server persistence |
+| `js/gif.js` | Dependency-free GIF89a/LZW encoder for animation export |
 | `js/engine.js` | 320×200×16-page C64 model, tools, undo/redo, `.kla` + PNG codec |
 | `js/palettes.js` | 5 palettes + 16 dither patterns |
 | `patterns/` | Original 8×8 pattern PNGs |
