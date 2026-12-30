@@ -10,10 +10,6 @@ const imageData = ctx.createImageData(E.W, E.H);
 const gridCanvas = document.createElement('canvas');
 gridCanvas.width = E.W * 4; gridCanvas.height = E.H * 4;
 const gctx = gridCanvas.getContext('2d');
-const previewCanvas = document.createElement('canvas');
-previewCanvas.width = E.W; previewCanvas.height = E.H;
-const previewCtx = previewCanvas.getContext('2d');
-const previewImage = previewCtx.createImageData(E.W, E.H);
 const scratchPage = E.newPage();
 
 let zoom = 3, camX = 0, camY = 0;
@@ -66,13 +62,14 @@ function render() {
 
 function drawGridOverlay() {
   let overlay = document.getElementById('gridOverlay');
+  const w = gridCanvas.width, h = gridCanvas.height;
   if (!overlay) {
     overlay = document.createElement('canvas');
     overlay.id = 'gridOverlay';
+    overlay.width = w; overlay.height = h;
     overlay.style.cssText = 'position:absolute;pointer-events:none;image-rendering:pixelated';
     $('viewport').appendChild(overlay);
   }
-  const w = gridCanvas.width, h = gridCanvas.height;
   gctx.clearRect(0, 0, w, h);
   if (eng.cellGrid && zoom >= 2.0) {
     gctx.strokeStyle = 'rgba(90,90,90,.6)'; gctx.lineWidth = 1;
@@ -115,7 +112,7 @@ function drawShapePreview(oc, w, h) {
   // Stamp directly into scratchPage with a lightweight page-scoped context so
   // the preview uses the exact same brush/pattern/colour rules as the commit.
   const scope = {
-    pages: [scratchPage], page: 0,
+    current: scratchPage, pages: [scratchPage], page: 0,
     fg: eng.fg, bk: eng.bk,
     brushSize: eng.brushSize, lineStep: eng.lineStep, roundBrush: eng.roundBrush,
     activePattern: eng.activePattern,
@@ -141,32 +138,35 @@ function drawShapePreview(oc, w, h) {
   }
 
   const rgba = E.renderRGBA(scratchPage, eng.palette, false, false);
-  const dst = previewImage.data;
-  let changedCount = 0;
-  for (let i = 0; i < E.W * E.H; i++) {
-    const o = i * 4;
-    const changed = scratchPage.c[i] !== bg.c[i] || scratchPage.d[i] !== bg.d[i];
-    if (changed) changedCount++;
-    dst[o] = rgba[o]; dst[o+1] = rgba[o+1]; dst[o+2] = rgba[o+2];
-    dst[o+3] = changed ? 235 : 0;
-  }
-  previewCtx.putImageData(previewImage, 0, 0);
+  // Guide outline FIRST, offset outside the shape so it never hides the
+  // painted stroke (especially with a 1px brush).
   oc.save();
-  oc.imageSmoothingEnabled = false;
-  oc.drawImage(previewCanvas, 0, 0, w, h);
-  oc.restore();
-
-  // amber guide outline (bounding box for rect/circle, endpoints for line)
-  oc.strokeStyle = '#e7a801'; oc.lineWidth = 1;
+  oc.strokeStyle = 'rgba(231,168,1,.75)'; oc.lineWidth = 1;
+  oc.setLineDash([4, 4]);
   if (eng.tool === E.TOOL_RECT || eng.tool === E.TOOL_CIRCLE) {
     const ax = Math.min(dragX0, dragX1), bx = Math.max(dragX0, dragX1);
     const ay = Math.min(dragY0, dragY1), by = Math.max(dragY0, dragY1);
-    oc.strokeRect(ax * 4, ay * 4, (bx - ax + 1) * 4, (by - ay + 1) * 4);
+    const pad = 2 + eng.brushSize;
+    oc.strokeRect(ax * 4 - pad, ay * 4 - pad,
+                  (bx - ax + 1) * 4 + pad * 2, (by - ay + 1) * 4 + pad * 2);
   } else if (eng.tool === E.TOOL_LINE) {
     oc.beginPath();
     oc.moveTo(dragX0 * 4, dragY0 * 4);
     oc.lineTo(dragX1 * 4, dragY1 * 4);
     oc.stroke();
+  }
+  oc.restore();
+
+  // Draw changed pixels on top at full backing resolution (4x).
+  const scale = 4;
+  for (let y = 0; y < E.H; y++) {
+    for (let x = 0; x < E.W; x++) {
+      const i = y * E.W + x;
+      if (scratchPage.c[i] === bg.c[i] && scratchPage.d[i] === bg.d[i]) continue;
+      const o = i * 4;
+      oc.fillStyle = `rgb(${rgba[o]},${rgba[o+1]},${rgba[o+2]})`;
+      oc.fillRect(x * scale, y * scale, scale, scale);
+    }
   }
   void changedCount;
 }
